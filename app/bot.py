@@ -9,6 +9,7 @@ from telegram.ext import Application, CallbackQueryHandler, CommandHandler, Cont
 from app.config import CATEGORIES, TELEGRAM_BOT_TOKEN
 from app.models import Base, Session, Subscription, engine
 from app.notifier import send_new_notices
+from app.processor import process_new_notices
 
 
 class TokenHidingFormatter(logging.Formatter):
@@ -68,6 +69,7 @@ async def on_category_click(update: Update, context: ContextTypes.DEFAULT_TYPE) 
 
 
 async def notify_job(context: ContextTypes.DEFAULT_TYPE) -> None:
+    process_new_notices()
     await send_new_notices(context.bot)
 
 
@@ -78,7 +80,8 @@ def main() -> None:
     application.add_handler(CallbackQueryHandler(on_category_click))
     application.job_queue.run_repeating(notify_job, interval=5, first=1)
     try:
-        application.run_polling()
+        # 시작할 때 네트워크가 잠시 끊겨도 꺼지지 않고 연결될 때까지 다시 시도한다.
+        application.run_polling(bootstrap_retries=-1)
     except InvalidToken:
         # 원래 오류 메시지에는 토큰 값이 들어 있어 출력하지 않는다.
         raise SystemExit("텔레그램 토큰이 올바르지 않습니다. .env를 확인해 주세요.") from None

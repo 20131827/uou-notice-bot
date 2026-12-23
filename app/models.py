@@ -1,7 +1,7 @@
 # DB 연결과 테이블 5개를 정의하는 모듈
 from datetime import date, datetime
 
-from sqlalchemy import BigInteger, String, Text, UniqueConstraint, create_engine, func
+from sqlalchemy import BigInteger, String, Text, UniqueConstraint, create_engine
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship, sessionmaker
 
 from app.config import DATABASE_URL
@@ -11,6 +11,7 @@ Session = sessionmaker(engine)
 
 
 # DB의 테이블과 컬럼 이름은 대문자로 쓰고, 코드에서는 소문자 속성으로 접근한다.
+# 시각은 모두 코드에서 PC의 현재 시각(한국 시각)으로 넣는다.
 class Base(DeclarativeBase):
     pass
 
@@ -29,7 +30,7 @@ class IfNotice(Base):
     body: Mapped[str] = mapped_column("BODY", Text)
     posted_at: Mapped[date] = mapped_column("POSTED_AT")
     deadline: Mapped[date | None] = mapped_column("DEADLINE")
-    fetched_at: Mapped[datetime] = mapped_column("FETCHED_AT", server_default=func.now())
+    fetched_at: Mapped[datetime] = mapped_column("FETCHED_AT", default=datetime.now)
     processed_at: Mapped[datetime | None] = mapped_column("PROCESSED_AT")
 
 
@@ -74,7 +75,7 @@ class Subscription(Base):
     id: Mapped[int] = mapped_column("ID", primary_key=True)
     chat_id: Mapped[int] = mapped_column("CHAT_ID", BigInteger)
     category: Mapped[str] = mapped_column("CATEGORY", String(10))
-    created_at: Mapped[datetime] = mapped_column("CREATED_AT", server_default=func.now())
+    created_at: Mapped[datetime] = mapped_column("CREATED_AT", default=datetime.now)
 
 
 class SendLog(Base):
@@ -87,4 +88,4 @@ class SendLog(Base):
     notice_id: Mapped[int] = mapped_column("NOTICE_ID")
     chat_id: Mapped[int] = mapped_column("CHAT_ID", BigInteger)
     timing: Mapped[str] = mapped_column("TIMING", String(3))
-    sent_at: Mapped[datetime] = mapped_column("SENT_AT", server_default=func.now())
+    sent_at: Mapped[datetime] = mapped_column("SENT_AT", default=datetime.now)

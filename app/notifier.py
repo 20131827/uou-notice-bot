@@ -4,11 +4,19 @@ from datetime import date, datetime, timedelta
 
 from sqlalchemy import or_, select
 from sqlalchemy.exc import IntegrityError
-from telegram import Bot
+from telegram import Bot, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.error import BadRequest, Forbidden, TelegramError
 
 from app.config import DEMO_TODAY, today
-from app.models import Notice, NoticeCategory, SendLog, Session, Subscription
+from app.models import (
+    Notice,
+    NoticeCategory,
+    NoticeMark,
+    PausedChat,
+    SendLog,
+    Session,
+    Subscription,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -18,6 +26,11 @@ DEADLINE_SEND_HOUR = 9
 BODY_PREVIEW_LENGTH = 300
 # 한 메시지에 묶는 공지 수다. 텔레그램 메시지는 4096자까지만 보낼 수 있다.
 BUNDLE_SIZE = 10
+# 일정마다 붙이는 버튼의 글자다. 앞은 표시하기 전, 뒤는 표시한 뒤에 보여 준다.
+MARK_LABELS = {
+    "MUTE": ("🔕 알림 끄기", "🔔 알림 다시 켜기"),
+    "DONE": ("✅ 완료 표시", "↩️ 완료 취소"),
+}
 
 
 def alert_date(notice: Notice) -> date | None:
@@ -94,6 +107,27 @@ def format_bundle(notices: list[Notice], timing: str) -> str:
     return "\n".join(lines)
 
 
+def mark_button(kind: str, notice_id: int, number: int, marked: bool = False) -> InlineKeyboardButton:
+    """number는 묶음 메시지 안의 순번이고, 한 건짜리 메시지는 0이다."""
+    label = MARK_LABELS[kind][marked]
+    if number:
+        label = f"{number}번 {label}"
+    return InlineKeyboardButton(label, callback_data=f"{kind}:{notice_id}:{number}")
+
+
+def mark_keyboard(notices: list[Notice], timing: str) -> InlineKeyboardMarkup | None:
+    """앞으로 마감 알림이 더 갈 일정에만 알림 끄기와 완료 버튼을 붙인다."""
+    if timing == "D1":
+        return None
+    rows = []
+    for number, notice in enumerate(notices, start=1):
+        if alert_date(notice) and alert_date(notice) > today():
+            if len(notices) == 1:
+                number = 0
+            rows.append([mark_button(kind, notice.id, number) for kind in MARK_LABELS])
+    return InlineKeyboardMarkup(rows) if rows else None
+
+
 async def send_new_notices(bot: Bot) -> None:
     with Session() as session:
         notices = session.scalars(
@@ -140,10 +174,17 @@ async def send_to_subscribers(bot: Bot, session, notices: list[Notice], timing: 
         already_sent = select(SendLog.chat_id).where(
             SendLog.notice_id == notice.id, SendLog.timing == timing
         )
+        # 이 일정의 알림을 껐거나 완료로 표시한 학생이다.
+        marked = select(NoticeMark.chat_id).where(NoticeMark.notice_id == notice.id)
         chat_ids = session.scalars(
             select(Subscription.chat_id)
             .join(NoticeCategory, NoticeCategory.category == Subscription.category)
-            .where(NoticeCategory.notice_id == notice.id, Subscription.chat_id.not_in(already_sent))
+            .where(
+                NoticeCategory.notice_id == notice.id,
+                Subscription.chat_id.not_in(already_sent),
+                Subscription.chat_id.not_in(select(PausedChat.chat_id)),
+                Subscription.chat_id.not_in(marked),
+            )
             .distinct()
         ).all()
         for chat_id in chat_ids:
@@ -172,7 +213,9 @@ async def send_to_subscribers(bot: Bot, session, notices: list[Notice], timing: 
                 else format_bundle(sending, timing)
             )
             try:
-                await bot.send_message(chat_id, message)
+                await bot.send_message(
+                    chat_id, message, reply_markup=mark_keyboard(sending, timing)
+                )
                 continue
             except (Forbidden, BadRequest) as error:
                 # 봇을 차단했거나 없는 대화방이면 다시 보내도 실패하므로 건너뛴다.

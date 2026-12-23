@@ -1,4 +1,4 @@
-# 텔레그램 봇을 실행해 분야 선택을 받고 마감 알림을 주기적으로 발송하는 모듈
+# 텔레그램 봇을 실행해 분야 선택과 알림 끄기를 받고 마감 알림을 주기적으로 발송하는 모듈
 import logging
 
 from sqlalchemy import select
@@ -7,8 +7,8 @@ from telegram.error import InvalidToken
 from telegram.ext import Application, CallbackQueryHandler, CommandHandler, ContextTypes
 
 from app.config import CATEGORIES, DEMO_TODAY, TELEGRAM_BOT_TOKEN, setup_logging, today
-from app.models import Base, Session, Subscription, engine
-from app.notifier import send_deadline_notices
+from app.models import Base, NoticeMark, PausedChat, Session, Subscription, engine
+from app.notifier import mark_button, send_deadline_notices
 
 GUIDE = (
     "UOU! 찾아줘 알려줘 챙겨줘 알림봇이에요.\n"
@@ -25,6 +25,11 @@ CATEGORY_CODES = {
     "research": "연구",
     "dorm": "기숙사",
 }
+PAUSE_LABELS = ("🔔 전체 알림 켜짐 (누르면 꺼요)", "🔕 전체 알림 꺼짐 (누르면 켜요)")
+MARK_ANSWERS = {
+    "MUTE": ("이 일정의 알림을 다시 켰어요.", "이 일정의 알림을 껐어요."),
+    "DONE": ("완료 표시를 취소했어요.", "완료로 표시했어요. 이 일정은 더 알리지 않을게요."),
+}
 
 
 def build_keyboard(chat_id: int) -> InlineKeyboardMarkup:
@@ -32,12 +37,62 @@ def build_keyboard(chat_id: int) -> InlineKeyboardMarkup:
         selected = set(
             session.scalars(select(Subscription.category).where(Subscription.chat_id == chat_id))
         )
-    return InlineKeyboardMarkup(
-        [
-            [InlineKeyboardButton(f"{'✅' if c in selected else '⬜'} {c}", callback_data=c)]
-            for c in CATEGORIES
-        ]
-    )
+        paused = session.get(PausedChat, chat_id) is not None
+    rows = [
+        [InlineKeyboardButton(f"{'✅' if c in selected else '⬜'} {c}", callback_data=c)]
+        for c in CATEGORIES
+    ]
+    rows.append([InlineKeyboardButton(PAUSE_LABELS[paused], callback_data="PAUSE")])
+    return InlineKeyboardMarkup(rows)
+
+
+def toggle_pause(chat_id: int) -> None:
+    """전체 알림을 끄거나 다시 켠다. 꺼 둔 동안의 알림은 나중에 다시 보내지 않는다."""
+    with Session() as session:
+        paused = session.get(PausedChat, chat_id)
+        if paused:
+            session.delete(paused)
+        else:
+            session.add(PausedChat(chat_id=chat_id))
+        session.commit()
+
+
+def toggle_mark(chat_id: int, notice_id: int, kind: str) -> bool:
+    """일정의 알림 끄기나 완료 표시를 바꾸고, 표시된 상태인지 돌려준다."""
+    with Session() as session:
+        mark = session.scalar(
+            select(NoticeMark).where(
+                NoticeMark.chat_id == chat_id,
+                NoticeMark.notice_id == notice_id,
+                NoticeMark.kind == kind,
+            )
+        )
+        if mark:
+            session.delete(mark)
+        else:
+            session.add(NoticeMark(chat_id=chat_id, notice_id=notice_id, kind=kind))
+        session.commit()
+        return mark is None
+
+
+def rebuild_mark_keyboard(chat_id: int, keyboard: InlineKeyboardMarkup) -> InlineKeyboardMarkup:
+    """알림 메시지에 붙어 있던 버튼을 지금 표시 상태에 맞는 글자로 다시 만든다."""
+    with Session() as session:
+        marks = {
+            (notice_id, kind)
+            for notice_id, kind in session.execute(
+                select(NoticeMark.notice_id, NoticeMark.kind).where(NoticeMark.chat_id == chat_id)
+            )
+        }
+    rows = []
+    for row in keyboard.inline_keyboard:
+        buttons = []
+        for button in row:
+            kind, notice_id, number = button.callback_data.split(":")
+            marked = (int(notice_id), kind) in marks
+            buttons.append(mark_button(kind, int(notice_id), int(number), marked))
+        rows.append(buttons)
+    return InlineKeyboardMarkup(rows)
 
 
 def toggle_category(chat_id: int, category: str) -> None:
@@ -90,6 +145,25 @@ async def on_category_click(update: Update, context: ContextTypes.DEFAULT_TYPE) 
     await query.edit_message_reply_markup(build_keyboard(chat_id))
 
 
+async def on_pause_click(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    query = update.callback_query
+    await query.answer()
+    chat_id = update.effective_chat.id
+    toggle_pause(chat_id)
+    await query.edit_message_reply_markup(build_keyboard(chat_id))
+
+
+async def on_mark_click(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    query = update.callback_query
+    chat_id = update.effective_chat.id
+    kind, notice_id, _ = query.data.split(":")
+    marked = toggle_mark(chat_id, int(notice_id), kind)
+    await query.answer(MARK_ANSWERS[kind][marked])
+    await query.edit_message_reply_markup(
+        rebuild_mark_keyboard(chat_id, query.message.reply_markup)
+    )
+
+
 async def deadline_job(context: ContextTypes.DEFAULT_TYPE) -> None:
     await send_deadline_notices(context.bot)
 
@@ -104,6 +178,9 @@ def main() -> None:
         )
     application = Application.builder().token(TELEGRAM_BOT_TOKEN).build()
     application.add_handler(CommandHandler("start", start))
+    # 버튼에 담긴 값의 모양으로 구분한다. 맞는 것이 없으면 분야 버튼이다.
+    application.add_handler(CallbackQueryHandler(on_pause_click, pattern="^PAUSE$"))
+    application.add_handler(CallbackQueryHandler(on_mark_click, pattern=r"^(MUTE|DONE):\d+:\d+$"))
     application.add_handler(CallbackQueryHandler(on_category_click))
     # 새 공지 알림은 수집기가 수집 직후에 보낸다. 봇은 날짜에 따라 가는 마감 알림만 확인한다.
     # 발송 기록으로 중복을 막으므로, 봇이 꺼졌다 켜져도 그날 알림을 놓치지 않게 자주 확인한다.

@@ -1,4 +1,4 @@
-# DB 연결과 테이블 5개를 정의하는 모듈
+# DB 연결과 테이블 7개를 정의하는 모듈
 from datetime import date, datetime
 
 from sqlalchemy import BigInteger, String, Text, UniqueConstraint, create_engine
@@ -80,6 +80,28 @@ class Subscription(Base):
     id: Mapped[int] = mapped_column("ID", primary_key=True)
     chat_id: Mapped[int] = mapped_column("CHAT_ID", BigInteger)
     category: Mapped[str] = mapped_column("CATEGORY", String(10))
+    created_at: Mapped[datetime] = mapped_column("CREATED_AT", default=datetime.now)
+
+
+class PausedChat(Base):
+    """전체 알림을 꺼 둔 학생"""
+
+    __tablename__ = "PAUSED_CHATS"
+
+    chat_id: Mapped[int] = mapped_column("CHAT_ID", BigInteger, primary_key=True, autoincrement=False)
+    created_at: Mapped[datetime] = mapped_column("CREATED_AT", default=datetime.now)
+
+
+class NoticeMark(Base):
+    """학생이 일정에 남긴 표시 (kind는 알림 끄기 MUTE, 완료 DONE). 표시한 일정은 마감 알림을 보내지 않는다."""
+
+    __tablename__ = "NOTICE_MARKS"
+    __table_args__ = (UniqueConstraint("CHAT_ID", "NOTICE_ID", "KIND"),)
+
+    id: Mapped[int] = mapped_column("ID", primary_key=True)
+    chat_id: Mapped[int] = mapped_column("CHAT_ID", BigInteger)
+    notice_id: Mapped[int] = mapped_column("NOTICE_ID")
+    kind: Mapped[str] = mapped_column("KIND", String(4))
     created_at: Mapped[datetime] = mapped_column("CREATED_AT", default=datetime.now)
 
 

@@ -33,6 +33,8 @@
 - [ ] 시연 PC에서 `DEMO_TODAY`를 바꿔 휴대폰 도착 확인
 
 ## 5. 제출
+- [x] 시연용 공지 3건 작성 (`data/demo_1.json` ~ `demo_3.json`)
+- [ ] 시연 장소에서 LLM 서버와 텔레그램 접속 확인
 - [ ] 학교 API 샘플을 받으면 `app/collector.py`에 반영
 - [ ] README대로 처음부터 실행되는지 확인
 - [ ] 저장소에 `.env`와 키가 없는지 확인

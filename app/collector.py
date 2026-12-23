@@ -13,17 +13,24 @@ SAMPLE_PATH = Path(__file__).parent.parent / "data" / "sample_notices.json"
 
 def fetch_notices(path: Path) -> list[dict]:
     # 학교 API 형식이 확정되기 전까지 더미 파일을 읽는다. 확정되면 이 모듈만 고친다.
-    return json.loads(path.read_text(encoding="utf-8"))
+    # API를 연결하면 호출한 게시판에 따라 board_id를 다르게 붙인다.
+    items = json.loads(path.read_text(encoding="utf-8"))
+    return [{"board_id": "SAMPLE", **item} for item in items]
 
 
 def collect(path: Path = SAMPLE_PATH) -> int:
     """아직 없는 공지만 인터페이스 테이블에 넣고 그 건수를 돌려준다."""
     with Session() as session:
-        existing = set(session.scalars(select(IfNotice.external_id)))
-        new_items = [item for item in fetch_notices(path) if item["external_id"] not in existing]
+        existing = {tuple(row) for row in session.execute(select(IfNotice.board_id, IfNotice.external_id))}
+        new_items = [
+            item
+            for item in fetch_notices(path)
+            if (item["board_id"], item["external_id"]) not in existing
+        ]
         for item in new_items:
             session.add(
                 IfNotice(
+                    board_id=item["board_id"],
                     external_id=item["external_id"],
                     title=item["title"],
                     body=item["body"],

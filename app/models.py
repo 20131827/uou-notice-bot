@@ -19,9 +19,12 @@ class IfNotice(Base):
     """학교 API 원본을 담는 인터페이스 테이블"""
 
     __tablename__ = "IF_NOTICES"
+    # 글 번호는 게시판마다 따로 매겨지므로 게시판과 묶어서 구분한다.
+    __table_args__ = (UniqueConstraint("BOARD_ID", "EXTERNAL_ID"),)
 
     id: Mapped[int] = mapped_column("ID", primary_key=True)
-    external_id: Mapped[str] = mapped_column("EXTERNAL_ID", String(100), unique=True)
+    board_id: Mapped[str] = mapped_column("BOARD_ID", String(20))
+    external_id: Mapped[str] = mapped_column("EXTERNAL_ID", String(100))
     title: Mapped[str] = mapped_column("TITLE", Text)
     body: Mapped[str] = mapped_column("BODY", Text)
     posted_at: Mapped[date] = mapped_column("POSTED_AT")

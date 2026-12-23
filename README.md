@@ -18,11 +18,13 @@
 
 ## 설치와 실행
 
-Python과 Docker Desktop이 필요합니다. 아래 명령어는 Windows PowerShell 기준입니다.
+Git, Python 3.13, Docker Desktop이 필요합니다. 아래 명령어는 Windows PowerShell 기준입니다.
 
 ### 1. 설치
 
 ```powershell
+git clone https://github.com/20131827/uou-notice-bot.git
+cd uou-notice-bot
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 ```
@@ -33,7 +35,14 @@ python -m venv .venv
 Copy-Item .env.example .env
 ```
 
-`.env`를 열어 `TELEGRAM_BOT_TOKEN`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `DATABASE_URL`을 채웁니다. `DATABASE_URL`에는 앞에서 정한 사용자와 비밀번호를 그대로 넣습니다. `.env`는 커밋하지 않습니다.
+`.env`를 열어 아래 네 값을 채웁니다. 봇 토큰은 텔레그램의 @BotFather에서 발급받습니다. DB 사용자와 비밀번호는 영문과 숫자로 새로 정하고, `DATABASE_URL`에도 똑같이 넣습니다. `.env`는 커밋하지 않습니다.
+
+```text
+TELEGRAM_BOT_TOKEN=발급받은_토큰
+POSTGRES_USER=사용자
+POSTGRES_PASSWORD=비밀번호
+DATABASE_URL=postgresql+psycopg://사용자:비밀번호@localhost:5432/uou_notice
+```
 
 `LLM_BASE_URL`과 `LLM_API_KEY`에는 OpenAI 호환 LLM 서버 정보를 넣습니다. 비워 두거나 서버에 접속할 수 없으면 키워드 규칙으로 분류하고, 알림에 "확인 필요"를 표시합니다.
 

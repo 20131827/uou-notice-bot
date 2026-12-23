@@ -57,7 +57,7 @@ docker compose up -d --wait
 
 텔레그램에서 봇을 열고 `/start`를 보내면 관심 분야를 고를 수 있습니다. 봇은 `Ctrl+C`로 종료합니다.
 
-봇을 켜 둔 채 다른 PowerShell 창에서 공지를 수집합니다. 새 공지가 있으면 몇 초 안에 알림이 도착합니다.
+봇을 켜 둔 채 다른 PowerShell 창에서 기본 더미 공지 10건을 수집합니다. 게시한 지 3일이 지난 공지는 저장과 분류만 하고 새 공지 알림을 생략하므로, 이 10건은 알림이 오지 않을 수 있습니다. 알림은 아래 4번의 시연용 공지로 확인합니다.
 
 ```powershell
 .\.venv\Scripts\python.exe -m app.collector
@@ -65,7 +65,7 @@ docker compose up -d --wait
 
 ### 4. 시연
 
-시연용 공지 3건은 파일을 지정해 한 건씩 보냅니다. 봇에서 해당 분야를 먼저 선택해 둡니다.
+시연용 공지 3건은 파일을 지정해 한 건씩 보냅니다. 게시일은 수집한 날짜로 들어가므로 몇 초 안에 알림이 도착합니다. 봇에서 해당 분야를 먼저 선택해 둡니다.
 
 ```powershell
 .\.venv\Scripts\python.exe -m app.collector data/demo_1.json

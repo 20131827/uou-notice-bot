@@ -11,6 +11,7 @@ from app.models import Notice, NoticeCategory, SendLog, Session, Subscription
 
 logger = logging.getLogger(__name__)
 
+NEW_NOTICE_MAX_AGE_DAYS = 3
 DEADLINE_TIMINGS = {"D7": 7, "D1": 1}
 DEADLINE_SEND_HOUR = 9
 
@@ -37,7 +38,9 @@ async def send_new_notices(bot: Bot) -> None:
             select(Notice).where(Notice.classified_at.is_not(None), Notice.notified_at.is_(None))
         ).all()
         for notice in notices:
-            if await send_to_subscribers(bot, session, notice, "NEW"):
+            # 게시한 지 오래된 공지는 새 공지 알림을 생략한다. 마감 알림은 그대로 간다.
+            is_old = notice.posted_at < today() - timedelta(days=NEW_NOTICE_MAX_AGE_DAYS)
+            if is_old or await send_to_subscribers(bot, session, notice, "NEW"):
                 notice.notified_at = datetime.now()
                 session.commit()
 

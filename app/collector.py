@@ -6,6 +6,7 @@ from pathlib import Path
 
 from sqlalchemy import and_, or_, select
 
+from app.config import today
 from app.models import IfNotice, Session
 
 SAMPLE_PATH = Path(__file__).parent.parent / "data" / "sample_notices.json"
@@ -41,7 +42,8 @@ def collect(path: Path = SAMPLE_PATH) -> int:
                 external_id=item["external_id"],
                 title=item["title"],
                 body=item["body"],
-                posted_at=date.fromisoformat(item["posted_at"]),
+                # 시연용 더미는 게시일을 비워 두어 수집한 날짜로 넣는다.
+                posted_at=date.fromisoformat(item["posted_at"]) if item["posted_at"] else today(),
                 deadline=date.fromisoformat(item["deadline"]) if item["deadline"] else None,
             )
             # 앞에서 넣은 공지도 조회되므로 한 번에 받은 데이터 안의 중복도 걸러진다.

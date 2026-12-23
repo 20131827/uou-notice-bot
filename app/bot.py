@@ -1,5 +1,4 @@
-# 텔레그램 봇을 실행해 분야 선택을 받고 새 공지와 마감 알림을 주기적으로 발송하는 모듈
-import asyncio
+# 텔레그램 봇을 실행해 분야 선택을 받고 마감 알림을 주기적으로 발송하는 모듈
 import logging
 
 from sqlalchemy import select
@@ -7,25 +6,9 @@ from telegram import InlineKeyboardButton, InlineKeyboardMarkup, Update
 from telegram.error import InvalidToken
 from telegram.ext import Application, CallbackQueryHandler, CommandHandler, ContextTypes
 
-from app.config import CATEGORIES, DEMO_TODAY, TELEGRAM_BOT_TOKEN, today
+from app.config import CATEGORIES, DEMO_TODAY, TELEGRAM_BOT_TOKEN, setup_logging, today
 from app.models import Base, Session, Subscription, engine
-from app.notifier import send_deadline_notices, send_new_notices
-from app.processor import process_new_notices
-
-
-class TokenHidingFormatter(logging.Formatter):
-    """라이브러리가 남기는 로그와 오류 내용에서도 토큰을 가린다."""
-
-    def format(self, record: logging.LogRecord) -> str:
-        return super().format(record).replace(TELEGRAM_BOT_TOKEN, "[토큰 숨김]")
-
-
-handler = logging.StreamHandler()
-handler.setFormatter(TokenHidingFormatter("%(asctime)s %(levelname)s %(name)s %(message)s"))
-logging.basicConfig(level=logging.INFO, handlers=[handler])
-# 계속 반복되는 요청과 작업 실행 로그를 끈다.
-logging.getLogger("httpx").setLevel(logging.WARNING)
-logging.getLogger("apscheduler").setLevel(logging.WARNING)
+from app.notifier import send_deadline_notices
 
 GUIDE = "관심 분야를 눌러 선택하거나 해제하세요. 선택한 분야의 새 공지를 보내 드립니다."
 
@@ -69,17 +52,12 @@ async def on_category_click(update: Update, context: ContextTypes.DEFAULT_TYPE) 
     await query.edit_message_reply_markup(build_keyboard(chat_id))
 
 
-async def notify_job(context: ContextTypes.DEFAULT_TYPE) -> None:
-    # AI 응답을 기다리는 동안에도 버튼이 반응하도록 별도 스레드에서 처리한다.
-    await asyncio.to_thread(process_new_notices)
-    await send_new_notices(context.bot)
-
-
 async def deadline_job(context: ContextTypes.DEFAULT_TYPE) -> None:
     await send_deadline_notices(context.bot)
 
 
 def main() -> None:
+    setup_logging()
     Base.metadata.create_all(engine)
     if DEMO_TODAY:
         # 날짜 형식이 틀리면 여기서 바로 오류가 나서 알 수 있다.
@@ -89,7 +67,7 @@ def main() -> None:
     application = Application.builder().token(TELEGRAM_BOT_TOKEN).build()
     application.add_handler(CommandHandler("start", start))
     application.add_handler(CallbackQueryHandler(on_category_click))
-    application.job_queue.run_repeating(notify_job, interval=5, first=1)
+    # 새 공지 알림은 수집기가 수집 직후에 보낸다. 봇은 날짜에 따라 가는 마감 알림만 확인한다.
     # 발송 기록으로 중복을 막으므로, 봇이 꺼졌다 켜져도 그날 알림을 놓치지 않게 자주 확인한다.
     application.job_queue.run_repeating(deadline_job, interval=600, first=3)
     try:

@@ -1,15 +1,20 @@
-# 학교 공지 API를 호출해 인터페이스 테이블에 적재하는 수집기
+# 학교 공지 API를 호출해 인터페이스 테이블에 적재하고, 이어서 분류와 새 공지 발송을 실행하는 수집기
+import asyncio
 import json
 import logging
 import sys
 from datetime import date
 from pathlib import Path
 
-from sqlalchemy import and_, or_, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.exc import DataError, IntegrityError
+from telegram import Bot
+from telegram.error import InvalidToken, TelegramError
 
-from app.config import today
-from app.models import IfNotice, Session
+from app.config import TELEGRAM_BOT_TOKEN, setup_logging, today
+from app.models import Base, IfNotice, Notice, Session, engine
+from app.notifier import send_new_notices
+from app.processor import process_new_notices
 
 logger = logging.getLogger(__name__)
 
@@ -67,7 +72,38 @@ def collect(path: Path = SAMPLE_PATH) -> int:
     return count
 
 
-if __name__ == "__main__":
+async def notify() -> int:
+    """새 공지 알림을 보내고, 발송을 끝내지 못한 공지 수를 돌려준다."""
+    async with Bot(TELEGRAM_BOT_TOKEN) as bot:
+        await send_new_notices(bot)
+    with Session() as session:
+        return session.scalar(
+            select(func.count()).select_from(Notice).where(Notice.notified_at.is_(None))
+        )
+
+
+def main() -> None:
+    setup_logging()
+    Base.metadata.create_all(engine)
     # 시연할 때는 파일을 지정해 한 건씩 넣는다. 예: python -m app.collector data/demo_1.json
     count = collect(Path(sys.argv[1])) if len(sys.argv) > 1 else collect()
     print(f"새 공지 {count}건을 인터페이스 테이블에 넣었습니다.")
+    # 수집 직후에 분류와 발송까지 한다. 지난 실행에서 끝내지 못한 공지도 함께 처리한다.
+    process_new_notices()
+    try:
+        pending = asyncio.run(notify())
+    except InvalidToken:
+        # 원래 오류 메시지에는 토큰 값이 들어 있어 출력하지 않는다.
+        raise SystemExit("텔레그램 토큰이 올바르지 않습니다. .env를 확인해 주세요.") from None
+    except TelegramError as error:
+        raise SystemExit(
+            f"텔레그램에 연결하지 못했습니다. 다시 실행하면 이어서 보냅니다. ({type(error).__name__})"
+        ) from None
+    if pending:
+        print(f"발송을 끝내지 못한 공지가 {pending}건 있습니다. 다시 실행하면 이어서 보냅니다.")
+    else:
+        print("분류와 새 공지 알림 발송을 마쳤습니다.")
+
+
+if __name__ == "__main__":
+    main()

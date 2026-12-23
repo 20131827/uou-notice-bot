@@ -1,7 +1,7 @@
 # DB 연결과 테이블 5개를 정의하는 모듈
 from datetime import date, datetime
 
-from sqlalchemy import BigInteger, ForeignKey, String, Text, UniqueConstraint, create_engine, func
+from sqlalchemy import BigInteger, String, Text, UniqueConstraint, create_engine, func
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship, sessionmaker
 
 from app.config import DATABASE_URL
@@ -35,7 +35,7 @@ class Notice(Base):
     __tablename__ = "notices"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    if_notice_id: Mapped[int | None] = mapped_column(ForeignKey("if_notices.id"), unique=True)
+    if_notice_id: Mapped[int | None] = mapped_column(unique=True)
     title: Mapped[str] = mapped_column(Text)
     body: Mapped[str] = mapped_column(Text)
     posted_at: Mapped[date]
@@ -46,7 +46,10 @@ class Notice(Base):
     classified_at: Mapped[datetime | None]
     notified_at: Mapped[datetime | None]
 
-    categories: Mapped[list["NoticeCategory"]] = relationship()
+    # DB에는 외래키를 만들지 않는다. foreign()은 ORM에 연결 방향만 알려 주는 표시다.
+    categories: Mapped[list["NoticeCategory"]] = relationship(
+        primaryjoin="Notice.id == foreign(NoticeCategory.notice_id)"
+    )
 
 
 class NoticeCategory(Base):
@@ -54,7 +57,7 @@ class NoticeCategory(Base):
 
     __tablename__ = "notice_categories"
 
-    notice_id: Mapped[int] = mapped_column(ForeignKey("notices.id"), primary_key=True)
+    notice_id: Mapped[int] = mapped_column(primary_key=True)
     category: Mapped[str] = mapped_column(String(10), primary_key=True)
 
 
@@ -77,7 +80,7 @@ class SendLog(Base):
     __table_args__ = (UniqueConstraint("notice_id", "chat_id", "timing"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    notice_id: Mapped[int] = mapped_column(ForeignKey("notices.id"))
+    notice_id: Mapped[int]
     chat_id: Mapped[int] = mapped_column(BigInteger)
     timing: Mapped[str] = mapped_column(String(3))
     sent_at: Mapped[datetime] = mapped_column(server_default=func.now())

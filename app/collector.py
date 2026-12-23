@@ -55,7 +55,8 @@ def collect(path: Path = SAMPLE_PATH) -> int:
                     # 시연용 더미는 게시일을 비워 두어 수집한 날짜로 넣는다.
                     posted_at=date.fromisoformat(item["posted_at"]) if item["posted_at"] else today(),
                     deadline=date.fromisoformat(item["deadline"]) if item["deadline"] else None,
-                    # 원문 주소는 더미 공지에는 없고, 학교 API를 연결하면 들어온다.
+                    # 시작일과 원문 주소는 더미 공지에는 없고, 학교 API를 연결하면 들어온다.
+                    start_date=date.fromisoformat(item["start_date"]) if item.get("start_date") else None,
                     url=item.get("url"),
                 )
                 # 앞에서 넣은 공지도 조회되므로 한 번에 받은 데이터 안의 중복도 걸러진다.

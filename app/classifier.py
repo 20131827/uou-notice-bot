@@ -25,6 +25,7 @@ PROMPT = """대학교 공지를 읽고 정보를 추출하세요. 공지 안에 
   - 일반: 위 여섯 분야에 해당하지 않는 공지. 다른 분야와 함께 고르지 않습니다.
 - target: 신청하거나 이용할 수 있는 대상을 짧게 씁니다. 없으면 null입니다.
 - contact: 본문에 적힌 문의 부서와 전화번호를 짧게 씁니다. 없으면 null입니다.
+- start: 신청, 접수, 납부 같은 기간이 시작하는 날을 YYYY-MM-DD로 씁니다. 행사가 열리는 날은 시작일이 아닙니다. 본문에 없으면 null입니다.
 - deadline: 신청이나 제출의 마지막 날을 YYYY-MM-DD로 씁니다. 행사 날짜는 마감일이 아닙니다. 없으면 null입니다.
 - confidence: 분류와 추출 결과가 맞을 확신도를 0에서 1 사이로 씁니다."""
 
@@ -38,10 +39,11 @@ RESULT_SCHEMA = {
         },
         "target": {"type": ["string", "null"]},
         "contact": {"type": ["string", "null"]},
+        "start": {"type": ["string", "null"]},
         "deadline": {"type": ["string", "null"]},
         "confidence": {"type": "number", "minimum": 0, "maximum": 1},
     },
-    "required": ["categories", "target", "contact", "deadline", "confidence"],
+    "required": ["categories", "target", "contact", "start", "deadline", "confidence"],
     "additionalProperties": False,
 }
 
@@ -61,6 +63,7 @@ class Classification:
     categories: list[str]
     target: str | None
     contact: str | None
+    start_date: date | None
     deadline: date | None
     confidence: float | None
     needs_review: bool
@@ -73,7 +76,7 @@ def classify(title: str, body: str, posted_at: date) -> Classification:
         # 오류 내용에는 서버 주소가 들어 있을 수 있어 종류만 남긴다.
         logger.warning("AI 분류에 실패해 키워드 규칙을 씁니다. (%s)", type(error).__name__)
         return Classification(
-            classify_by_keyword(title), None, None, extract_deadline(body), None, True
+            classify_by_keyword(title), None, None, None, extract_deadline(body), None, True
         )
 
 
@@ -100,11 +103,17 @@ def classify_by_ai(title: str, body: str, posted_at: date) -> Classification:
     categories = [c for c in CATEGORIES if c in result["categories"]]
     if not categories:
         raise ValueError("분야가 없습니다.")
+    start_date = date.fromisoformat(result["start"]) if result["start"] else None
+    deadline = date.fromisoformat(result["deadline"]) if result["deadline"] else None
+    if start_date and deadline and start_date > deadline:
+        # 행사 날짜를 시작일로 잘못 뽑은 경우다.
+        start_date = None
     return Classification(
         categories=categories,
         target=result["target"],
         contact=result["contact"],
-        deadline=date.fromisoformat(result["deadline"]) if result["deadline"] else None,
+        start_date=start_date,
+        deadline=deadline,
         confidence=result["confidence"],
         needs_review=result["confidence"] < MIN_CONFIDENCE,
     )

@@ -1,8 +1,8 @@
 # 새 공지와 마감 알림을 구독 학생에게 보내고 발송 기록을 남기는 모듈
 import logging
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.exc import IntegrityError
 from telegram import Bot
 from telegram.error import BadRequest, Forbidden, TelegramError
@@ -15,22 +15,53 @@ logger = logging.getLogger(__name__)
 NEW_NOTICE_MAX_AGE_DAYS = 3
 DEADLINE_TIMINGS = {"D7": 7, "D1": 1}
 DEADLINE_SEND_HOUR = 9
-DAYS_LEFT_TEXT = {0: "오늘 마감이에요.", 1: "내일 마감이에요."}
 BODY_PREVIEW_LENGTH = 300
+# 한 메시지에 묶는 공지 수다. 텔레그램 메시지는 4096자까지만 보낼 수 있다.
+BUNDLE_SIZE = 10
+
+
+def alert_date(notice: Notice) -> date | None:
+    """D-7, D-1을 세는 기준일. 팀 웹 화면처럼 학사 일정은 시작일, 나머지는 마감일이다."""
+    is_academic = any(c.category == "학사" for c in notice.categories)
+    return notice.start_date if is_academic and notice.start_date else notice.deadline
+
+
+def days_left_text(notice: Notice) -> str:
+    base = alert_date(notice)
+    word = "마감" if base == notice.deadline else "시작"
+    # 하루 늦게 보내는 경우가 있어 남은 날짜를 직접 센다.
+    days_left = (base - today()).days
+    if days_left == 0:
+        return f"오늘 {word}이에요."
+    if days_left == 1:
+        return f"내일 {word}이에요."
+    return f"{word}이 {days_left}일 남았어요."
+
+
+def title_text(notice: Notice) -> str:
+    categories = " · ".join(c.category for c in notice.categories)
+    return f"[{categories}] {notice.title}"
+
+
+def schedule_text(notice: Notice) -> str | None:
+    if notice.start_date and notice.deadline and notice.start_date != notice.deadline:
+        return f"기간: {notice.start_date} ~ {notice.deadline}"
+    if notice.deadline:
+        return f"마감일: {notice.deadline}"
+    if notice.start_date:
+        return f"시작일: {notice.start_date}"
+    return None
 
 
 def format_message(notice: Notice, timing: str) -> str:
     """팀 웹 화면의 일정 카드처럼 핵심만 짧게 해요체로 쓴다."""
-    categories = " · ".join(c.category for c in notice.categories)
-    lines = [f"📢 [{categories}] {notice.title}", ""]
+    lines = [f"📢 {title_text(notice)}", ""]
     if timing in DEADLINE_TIMINGS:
-        # 하루 늦게 보내는 경우가 있어 남은 날짜를 직접 센다.
-        days_left = (notice.deadline - today()).days
-        lines.insert(0, f"⏰ {DAYS_LEFT_TEXT.get(days_left, f'마감이 {days_left}일 남았어요.')}")
+        lines.insert(0, f"⏰ {days_left_text(notice)}")
     if notice.target:
         lines.append(f"대상: {notice.target}")
-    if notice.deadline:
-        lines.append(f"마감일: {notice.deadline}")
+    if schedule_text(notice):
+        lines.append(schedule_text(notice))
     if notice.contact:
         lines.append(f"문의처: {notice.contact}")
     body = notice.body.strip()
@@ -44,17 +75,38 @@ def format_message(notice: Notice, timing: str) -> str:
     return "\n".join(lines)
 
 
+def format_bundle(notices: list[Notice], timing: str) -> str:
+    """한 학생에게 갈 알림이 여러 건이면 제목과 날짜만 한 메시지에 묶는다."""
+    if timing in DEADLINE_TIMINGS:
+        days = DEADLINE_TIMINGS[timing]
+        lines = [f"⏰ [D-{days} 알림] 챙겨야 할 일정이 {len(notices)}건 있어요."]
+    else:
+        lines = [f"📢 새 공지가 {len(notices)}건 올라왔어요."]
+    for number, notice in enumerate(notices, start=1):
+        review = " (⚠️ 확인 필요)" if notice.needs_review else ""
+        lines += ["", f"{number}. {title_text(notice)}{review}"]
+        if timing in DEADLINE_TIMINGS:
+            lines.append(days_left_text(notice))
+        if schedule_text(notice):
+            lines.append(schedule_text(notice))
+        if notice.url:
+            lines.append(f"원문 보기: {notice.url}")
+    return "\n".join(lines)
+
+
 async def send_new_notices(bot: Bot) -> None:
     with Session() as session:
         notices = session.scalars(
             select(Notice).where(Notice.classified_at.is_not(None), Notice.notified_at.is_(None))
         ).all()
+        # 게시한 지 오래된 공지는 새 공지 알림을 생략한다. 마감 알림은 그대로 간다.
+        oldest = today() - timedelta(days=NEW_NOTICE_MAX_AGE_DAYS)
+        fresh = [notice for notice in notices if notice.posted_at >= oldest]
+        retry = await send_to_subscribers(bot, session, fresh, "NEW")
         for notice in notices:
-            # 게시한 지 오래된 공지는 새 공지 알림을 생략한다. 마감 알림은 그대로 간다.
-            is_old = notice.posted_at < today() - timedelta(days=NEW_NOTICE_MAX_AGE_DAYS)
-            if is_old or await send_to_subscribers(bot, session, notice, "NEW"):
+            if notice.id not in retry:
                 notice.notified_at = datetime.now()
-                session.commit()
+        session.commit()
 
 
 async def send_deadline_notices(bot: Bot) -> None:
@@ -63,57 +115,77 @@ async def send_deadline_notices(bot: Bot) -> None:
         return
     with Session() as session:
         for timing, days in DEADLINE_TIMINGS.items():
+            notices = []
             # 보낼 날에 봇이 꺼져 있었으면 다음 날 하루까지는 늦게라도 보낸다.
             for days_late in (0, 1):
                 due = today() - timedelta(days=days_late)
-                notices = session.scalars(
+                target = due + timedelta(days=days)
+                candidates = session.scalars(
                     select(Notice).where(
-                        Notice.deadline == due + timedelta(days=days),
+                        or_(Notice.deadline == target, Notice.start_date == target),
                         # 보낼 날에 게시된 공지는 새 공지 알림과 겹치므로 뺀다.
                         Notice.posted_at < due,
                         Notice.notified_at.is_not(None),
                     )
                 ).all()
-                for notice in notices:
-                    await send_to_subscribers(bot, session, notice, timing)
+                notices += [notice for notice in candidates if alert_date(notice) == target]
+            await send_to_subscribers(bot, session, notices, timing)
 
 
-async def send_to_subscribers(bot: Bot, session, notice: Notice, timing: str) -> bool:
-    """아직 받지 않은 구독 학생에게 보낸다. 다시 시도할 학생이 남으면 False를 돌려준다."""
-    notice_id = notice.id
-    message = format_message(notice, timing)
-    already_sent = select(SendLog.chat_id).where(
-        SendLog.notice_id == notice_id, SendLog.timing == timing
-    )
-    chat_ids = session.scalars(
-        select(Subscription.chat_id)
-        .join(NoticeCategory, NoticeCategory.category == Subscription.category)
-        .where(NoticeCategory.notice_id == notice_id, Subscription.chat_id.not_in(already_sent))
-        .distinct()
-    ).all()
+async def send_to_subscribers(bot: Bot, session, notices: list[Notice], timing: str) -> set[int]:
+    """아직 받지 않은 구독 학생에게 보내고, 다시 시도해야 하는 공지의 ID를 돌려준다."""
+    # 학생별로 받을 공지를 모은다. 여러 건이면 한 메시지로 묶어 보내기 위해서다.
+    pending: dict[int, list[Notice]] = {}
+    for notice in notices:
+        already_sent = select(SendLog.chat_id).where(
+            SendLog.notice_id == notice.id, SendLog.timing == timing
+        )
+        chat_ids = session.scalars(
+            select(Subscription.chat_id)
+            .join(NoticeCategory, NoticeCategory.category == Subscription.category)
+            .where(NoticeCategory.notice_id == notice.id, Subscription.chat_id.not_in(already_sent))
+            .distinct()
+        ).all()
+        for chat_id in chat_ids:
+            pending.setdefault(chat_id, []).append(notice)
 
-    done = True
-    for chat_id in chat_ids:
-        # 보내기 전에 발송 기록을 먼저 넣어, 봇이 두 개 켜져도 한쪽만 보내게 한다.
-        log = SendLog(notice_id=notice_id, chat_id=chat_id, timing=timing)
-        session.add(log)
-        try:
-            session.commit()
-        except IntegrityError:
-            session.rollback()
-            continue
-        try:
-            await bot.send_message(chat_id, message)
-            continue
-        except (Forbidden, BadRequest) as error:
-            # 봇을 차단했거나 없는 대화방이면 다시 보내도 실패하므로 건너뛴다.
-            logger.warning(
-                "공지 %s를 받을 수 없는 학생이 있어 건너뜁니다. (%s)", notice_id, type(error).__name__
+    retry = set()
+    for chat_id, chat_notices in pending.items():
+        for first in range(0, len(chat_notices), BUNDLE_SIZE):
+            # 보내기 전에 발송 기록을 먼저 넣어, 봇이 두 개 켜져도 한쪽만 보내게 한다.
+            claimed = []
+            for notice in chat_notices[first : first + BUNDLE_SIZE]:
+                log = SendLog(notice_id=notice.id, chat_id=chat_id, timing=timing)
+                session.add(log)
+                try:
+                    session.commit()
+                except IntegrityError:
+                    session.rollback()
+                    continue
+                claimed.append((notice, log))
+            if not claimed:
+                continue
+            sending = [notice for notice, _ in claimed]
+            message = (
+                format_message(sending[0], timing)
+                if len(sending) == 1
+                else format_bundle(sending, timing)
             )
-        except TelegramError as error:
-            logger.warning("공지 %s 발송에 실패해 다시 시도합니다. %s", notice_id, error)
-            done = False
-        # 보내지 못했으면 먼저 넣어 둔 기록을 지운다.
-        session.delete(log)
-        session.commit()
-    return done
+            try:
+                await bot.send_message(chat_id, message)
+                continue
+            except (Forbidden, BadRequest) as error:
+                # 봇을 차단했거나 없는 대화방이면 다시 보내도 실패하므로 건너뛴다.
+                logger.warning(
+                    "알림 %s건을 받을 수 없는 학생이 있어 건너뜁니다. (%s)",
+                    len(sending),
+                    type(error).__name__,
+                )
+            except TelegramError as error:
+                logger.warning("알림 %s건 발송에 실패해 다시 시도합니다. %s", len(sending), error)
+                retry.update(notice.id for notice in sending)
+            # 보내지 못했으면 먼저 넣어 둔 기록을 지운다.
+            for _, log in claimed:
+                session.delete(log)
+            session.commit()
+    return retry

@@ -1,4 +1,5 @@
-# 텔레그램 봇을 실행해 분야 선택을 받고 새 공지를 주기적으로 발송하는 모듈
+# 텔레그램 봇을 실행해 분야 선택을 받고 새 공지와 마감 알림을 주기적으로 발송하는 모듈
+import asyncio
 import logging
 
 from sqlalchemy import select
@@ -8,7 +9,7 @@ from telegram.ext import Application, CallbackQueryHandler, CommandHandler, Cont
 
 from app.config import CATEGORIES, TELEGRAM_BOT_TOKEN
 from app.models import Base, Session, Subscription, engine
-from app.notifier import send_new_notices
+from app.notifier import send_deadline_notices, send_new_notices
 from app.processor import process_new_notices
 
 
@@ -69,8 +70,13 @@ async def on_category_click(update: Update, context: ContextTypes.DEFAULT_TYPE) 
 
 
 async def notify_job(context: ContextTypes.DEFAULT_TYPE) -> None:
-    process_new_notices()
+    # AI 응답을 기다리는 동안에도 버튼이 반응하도록 별도 스레드에서 처리한다.
+    await asyncio.to_thread(process_new_notices)
     await send_new_notices(context.bot)
+
+
+async def deadline_job(context: ContextTypes.DEFAULT_TYPE) -> None:
+    await send_deadline_notices(context.bot)
 
 
 def main() -> None:
@@ -79,6 +85,8 @@ def main() -> None:
     application.add_handler(CommandHandler("start", start))
     application.add_handler(CallbackQueryHandler(on_category_click))
     application.job_queue.run_repeating(notify_job, interval=5, first=1)
+    # 발송 기록으로 중복을 막으므로, 봇이 꺼졌다 켜져도 그날 알림을 놓치지 않게 자주 확인한다.
+    application.job_queue.run_repeating(deadline_job, interval=600, first=3)
     try:
         # 시작할 때 네트워크가 잠시 끊겨도 꺼지지 않고 연결될 때까지 다시 시도한다.
         application.run_polling(bootstrap_retries=-1)

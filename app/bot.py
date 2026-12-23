@@ -7,7 +7,7 @@ from telegram import InlineKeyboardButton, InlineKeyboardMarkup, Update
 from telegram.error import InvalidToken
 from telegram.ext import Application, CallbackQueryHandler, CommandHandler, ContextTypes
 
-from app.config import CATEGORIES, TELEGRAM_BOT_TOKEN
+from app.config import CATEGORIES, DEMO_TODAY, TELEGRAM_BOT_TOKEN, today
 from app.models import Base, Session, Subscription, engine
 from app.notifier import send_deadline_notices, send_new_notices
 from app.processor import process_new_notices
@@ -81,6 +81,11 @@ async def deadline_job(context: ContextTypes.DEFAULT_TYPE) -> None:
 
 def main() -> None:
     Base.metadata.create_all(engine)
+    if DEMO_TODAY:
+        # 날짜 형식이 틀리면 여기서 바로 오류가 나서 알 수 있다.
+        logging.warning(
+            "DEMO_TODAY 때문에 오늘을 %s로 고정해 실행합니다. 시연이 끝나면 .env에서 비우세요.", today()
+        )
     application = Application.builder().token(TELEGRAM_BOT_TOKEN).build()
     application.add_handler(CommandHandler("start", start))
     application.add_handler(CallbackQueryHandler(on_category_click))

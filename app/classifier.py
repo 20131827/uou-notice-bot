@@ -62,7 +62,7 @@ class Classification:
 def classify(title: str, body: str, posted_at: date) -> Classification:
     try:
         return classify_by_ai(title, body, posted_at)
-    except (httpx.HTTPError, KeyError, TypeError, ValueError) as error:
+    except (httpx.HTTPError, LookupError, TypeError, ValueError) as error:
         # 오류 내용에는 서버 주소가 들어 있을 수 있어 종류만 남긴다.
         logger.warning("AI 분류에 실패해 키워드 규칙을 씁니다. (%s)", type(error).__name__)
         return Classification(classify_by_keyword(title), None, extract_deadline(body), None, True)

@@ -30,6 +30,7 @@ class IfNotice(Base):
     body: Mapped[str] = mapped_column("BODY", Text)
     posted_at: Mapped[date] = mapped_column("POSTED_AT")
     deadline: Mapped[date | None] = mapped_column("DEADLINE")
+    url: Mapped[str | None] = mapped_column("URL", Text)
     fetched_at: Mapped[datetime] = mapped_column("FETCHED_AT", default=datetime.now)
     processed_at: Mapped[datetime | None] = mapped_column("PROCESSED_AT")
 
@@ -45,6 +46,8 @@ class Notice(Base):
     body: Mapped[str] = mapped_column("BODY", Text)
     posted_at: Mapped[date] = mapped_column("POSTED_AT")
     target: Mapped[str | None] = mapped_column("TARGET", Text)
+    contact: Mapped[str | None] = mapped_column("CONTACT", Text)
+    url: Mapped[str | None] = mapped_column("URL", Text)
     deadline: Mapped[date | None] = mapped_column("DEADLINE")
     confidence: Mapped[float | None] = mapped_column("CONFIDENCE")
     needs_review: Mapped[bool] = mapped_column("NEEDS_REVIEW", default=False)

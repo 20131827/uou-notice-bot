@@ -24,6 +24,8 @@ def process_new_notices() -> None:
                     body=raw.body,
                     posted_at=raw.posted_at,
                     target=result.target,
+                    contact=result.contact,
+                    url=raw.url,
                     deadline=raw.deadline or result.deadline,
                     confidence=result.confidence,
                     needs_review=result.needs_review,

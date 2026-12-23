@@ -15,23 +15,32 @@ logger = logging.getLogger(__name__)
 NEW_NOTICE_MAX_AGE_DAYS = 3
 DEADLINE_TIMINGS = {"D7": 7, "D1": 1}
 DEADLINE_SEND_HOUR = 9
+DAYS_LEFT_TEXT = {0: "오늘 마감이에요.", 1: "내일 마감이에요."}
+BODY_PREVIEW_LENGTH = 300
 
 
 def format_message(notice: Notice, timing: str) -> str:
+    """팀 웹 화면의 일정 카드처럼 핵심만 짧게 해요체로 쓴다."""
     categories = " · ".join(c.category for c in notice.categories)
     lines = [f"📢 [{categories}] {notice.title}", ""]
     if timing in DEADLINE_TIMINGS:
         # 하루 늦게 보내는 경우가 있어 남은 날짜를 직접 센다.
         days_left = (notice.deadline - today()).days
-        lines.insert(0, f"⏰ 마감 {days_left}일 전입니다." if days_left else "⏰ 오늘 마감입니다.")
+        lines.insert(0, f"⏰ {DAYS_LEFT_TEXT.get(days_left, f'마감이 {days_left}일 남았어요.')}")
     if notice.target:
         lines.append(f"대상: {notice.target}")
     if notice.deadline:
         lines.append(f"마감일: {notice.deadline}")
-    # 텔레그램 메시지는 4096자까지만 보낼 수 있다.
-    lines += ["", notice.body[:3000]]
+    if notice.contact:
+        lines.append(f"문의처: {notice.contact}")
+    body = notice.body.strip()
+    if len(body) > BODY_PREVIEW_LENGTH:
+        body = body[:BODY_PREVIEW_LENGTH] + "…"
+    lines += ["", body]
+    if notice.url:
+        lines += ["", f"원문 보기: {notice.url}"]
     if notice.needs_review:
-        lines += ["", "⚠️ 확인 필요: 자동 분류 결과가 정확하지 않을 수 있습니다."]
+        lines += ["", "⚠️ 확인 필요: 자동으로 분류한 내용이라 정확하지 않을 수 있어요."]
     return "\n".join(lines)
 
 

@@ -15,7 +15,8 @@ LLM_API_KEY = os.getenv("LLM_API_KEY", "")
 LLM_MODEL = os.getenv("LLM_MODEL", "")
 DEMO_TODAY = os.getenv("DEMO_TODAY", "")
 
-CATEGORIES = ["장학", "학사", "일반", "행사", "취업"]
+# 팀 웹 화면의 분야와 순서를 맞춘다.
+CATEGORIES = ["장학", "학사", "일반", "행사", "취업", "연구", "기숙사"]
 
 
 def today() -> date:

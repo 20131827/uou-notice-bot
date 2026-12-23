@@ -10,8 +10,13 @@ from app.models import IfNotice, Notice, NoticeCategory, Session
 def process_new_notices() -> None:
     with Session() as session:
         for raw in session.scalars(select(IfNotice).where(IfNotice.processed_at.is_(None))).all():
-            result = classify(raw.title, raw.body, raw.posted_at)
             now = datetime.now()
+            # 이미 옮긴 공지면 다시 분류하거나 넣지 않는다.
+            if session.scalar(select(Notice.id).where(Notice.if_notice_id == raw.id)):
+                raw.processed_at = now
+                session.commit()
+                continue
+            result = classify(raw.title, raw.body, raw.posted_at)
             session.add(
                 Notice(
                     if_notice_id=raw.id,

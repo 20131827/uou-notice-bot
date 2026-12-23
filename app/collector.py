@@ -4,7 +4,7 @@ import sys
 from datetime import date
 from pathlib import Path
 
-from sqlalchemy import select
+from sqlalchemy import and_, or_, select
 
 from app.models import IfNotice, Session
 
@@ -18,28 +18,39 @@ def fetch_notices(path: Path) -> list[dict]:
     return [{"board_id": "SAMPLE", **item} for item in items]
 
 
+def is_duplicate(session, notice: IfNotice) -> bool:
+    """같은 게시판의 같은 번호이거나, 번호가 달라도 제목·본문·게시일이 모두 같으면 중복이다."""
+    same_number = and_(
+        IfNotice.board_id == notice.board_id, IfNotice.external_id == notice.external_id
+    )
+    same_content = and_(
+        IfNotice.title == notice.title,
+        IfNotice.body == notice.body,
+        IfNotice.posted_at == notice.posted_at,
+    )
+    return session.scalar(select(IfNotice.id).where(or_(same_number, same_content)).limit(1)) is not None
+
+
 def collect(path: Path = SAMPLE_PATH) -> int:
-    """아직 없는 공지만 인터페이스 테이블에 넣고 그 건수를 돌려준다."""
+    """중복이 아닌 공지만 인터페이스 테이블에 넣고 그 건수를 돌려준다."""
+    count = 0
     with Session() as session:
-        existing = {tuple(row) for row in session.execute(select(IfNotice.board_id, IfNotice.external_id))}
-        new_items = [
-            item
-            for item in fetch_notices(path)
-            if (item["board_id"], item["external_id"]) not in existing
-        ]
-        for item in new_items:
-            session.add(
-                IfNotice(
-                    board_id=item["board_id"],
-                    external_id=item["external_id"],
-                    title=item["title"],
-                    body=item["body"],
-                    posted_at=date.fromisoformat(item["posted_at"]),
-                    deadline=date.fromisoformat(item["deadline"]) if item["deadline"] else None,
-                )
+        for item in fetch_notices(path):
+            notice = IfNotice(
+                board_id=item["board_id"],
+                external_id=item["external_id"],
+                title=item["title"],
+                body=item["body"],
+                posted_at=date.fromisoformat(item["posted_at"]),
+                deadline=date.fromisoformat(item["deadline"]) if item["deadline"] else None,
             )
+            # 앞에서 넣은 공지도 조회되므로 한 번에 받은 데이터 안의 중복도 걸러진다.
+            if is_duplicate(session, notice):
+                continue
+            session.add(notice)
+            count += 1
         session.commit()
-    return len(new_items)
+    return count
 
 
 if __name__ == "__main__":

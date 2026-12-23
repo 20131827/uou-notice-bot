@@ -10,7 +10,21 @@ from app.config import CATEGORIES, DEMO_TODAY, TELEGRAM_BOT_TOKEN, setup_logging
 from app.models import Base, Session, Subscription, engine
 from app.notifier import send_deadline_notices
 
-GUIDE = "관심 분야를 눌러 선택하거나 해제하세요. 선택한 분야의 새 공지를 보내 드립니다."
+GUIDE = (
+    "UOU! 찾아줘 알려줘 챙겨줘 알림봇이에요.\n"
+    "관심 분야를 눌러 선택하거나 해제해 주세요. 선택한 분야의 새 공지와 마감 일정을 알려 드릴게요."
+)
+# 웹 화면에서 고른 분야를 링크로 넘겨받을 때 쓰는 코드다. 링크에는 한글을 넣을 수 없다.
+# 예: https://t.me/<봇 아이디>?start=scholarship_academic
+CATEGORY_CODES = {
+    "scholarship": "장학",
+    "academic": "학사",
+    "general": "일반",
+    "event": "행사",
+    "job": "취업",
+    "research": "연구",
+    "dorm": "기숙사",
+}
 
 
 def build_keyboard(chat_id: int) -> InlineKeyboardMarkup:
@@ -40,8 +54,32 @@ def toggle_category(chat_id: int, category: str) -> None:
         session.commit()
 
 
+def set_categories(chat_id: int, categories: list[str]) -> None:
+    """학생의 분야를 주어진 목록과 똑같이 맞춘다."""
+    with Session() as session:
+        current = {
+            s.category: s
+            for s in session.scalars(select(Subscription).where(Subscription.chat_id == chat_id))
+        }
+        for category, subscription in current.items():
+            if category not in categories:
+                session.delete(subscription)
+        for category in categories:
+            if category not in current:
+                session.add(Subscription(chat_id=chat_id, category=category))
+        session.commit()
+
+
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-    await update.message.reply_text(GUIDE, reply_markup=build_keyboard(update.effective_chat.id))
+    chat_id = update.effective_chat.id
+    text = GUIDE
+    # 웹 화면의 링크로 들어오면 고른 분야의 코드가 함께 온다. 예: /start scholarship_academic
+    codes = "".join(context.args).split("_")
+    chosen = [category for code, category in CATEGORY_CODES.items() if code in codes]
+    if chosen:
+        set_categories(chat_id, chosen)
+        text = f"웹에서 고른 분야({', '.join(chosen)})로 맞췄어요. 아래에서 바꿀 수 있어요."
+    await update.message.reply_text(text, reply_markup=build_keyboard(chat_id))
 
 
 async def on_category_click(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:

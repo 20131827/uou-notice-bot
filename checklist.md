@@ -30,7 +30,7 @@
 ## 4. 마감 알림
 - [x] D-7, D-1 알림 스케줄
 - [x] `DEMO_TODAY`로 날짜를 바꿔 알림 확인 (임시 DB)
-- [ ] 시연 PC에서 `DEMO_TODAY`를 바꿔 휴대폰 도착 확인
+- [x] `DEMO_TODAY`를 바꿔 휴대폰 도착 확인
 
 ## 5. 제출
 - [x] 시연용 공지 3건 작성 (`data/demo_1.json` ~ `demo_3.json`)

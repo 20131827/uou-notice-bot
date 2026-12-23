@@ -1,0 +1,10 @@
+# 비밀 값
+.env
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# SQLite로 대체할 때 생기는 로컬 DB
+*.db

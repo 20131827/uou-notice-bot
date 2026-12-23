@@ -10,6 +10,7 @@ engine = create_engine(DATABASE_URL)
 Session = sessionmaker(engine)
 
 
+# DB의 테이블과 컬럼 이름은 대문자로 쓰고, 코드에서는 소문자 속성으로 접근한다.
 class Base(DeclarativeBase):
     pass
 
@@ -17,34 +18,34 @@ class Base(DeclarativeBase):
 class IfNotice(Base):
     """학교 API 원본을 담는 인터페이스 테이블"""
 
-    __tablename__ = "if_notices"
+    __tablename__ = "IF_NOTICES"
 
-    id: Mapped[int] = mapped_column(primary_key=True)
-    external_id: Mapped[str] = mapped_column(String(100), unique=True)
-    title: Mapped[str] = mapped_column(Text)
-    body: Mapped[str] = mapped_column(Text)
-    posted_at: Mapped[date]
-    deadline: Mapped[date | None]
-    fetched_at: Mapped[datetime] = mapped_column(server_default=func.now())
-    processed_at: Mapped[datetime | None]
+    id: Mapped[int] = mapped_column("ID", primary_key=True)
+    external_id: Mapped[str] = mapped_column("EXTERNAL_ID", String(100), unique=True)
+    title: Mapped[str] = mapped_column("TITLE", Text)
+    body: Mapped[str] = mapped_column("BODY", Text)
+    posted_at: Mapped[date] = mapped_column("POSTED_AT")
+    deadline: Mapped[date | None] = mapped_column("DEADLINE")
+    fetched_at: Mapped[datetime] = mapped_column("FETCHED_AT", server_default=func.now())
+    processed_at: Mapped[datetime | None] = mapped_column("PROCESSED_AT")
 
 
 class Notice(Base):
     """서비스용 공지와 분류 결과"""
 
-    __tablename__ = "notices"
+    __tablename__ = "NOTICES"
 
-    id: Mapped[int] = mapped_column(primary_key=True)
-    if_notice_id: Mapped[int | None] = mapped_column(unique=True)
-    title: Mapped[str] = mapped_column(Text)
-    body: Mapped[str] = mapped_column(Text)
-    posted_at: Mapped[date]
-    target: Mapped[str | None] = mapped_column(Text)
-    deadline: Mapped[date | None]
-    confidence: Mapped[float | None]
-    needs_review: Mapped[bool] = mapped_column(default=False)
-    classified_at: Mapped[datetime | None]
-    notified_at: Mapped[datetime | None]
+    id: Mapped[int] = mapped_column("ID", primary_key=True)
+    if_notice_id: Mapped[int | None] = mapped_column("IF_NOTICE_ID", unique=True)
+    title: Mapped[str] = mapped_column("TITLE", Text)
+    body: Mapped[str] = mapped_column("BODY", Text)
+    posted_at: Mapped[date] = mapped_column("POSTED_AT")
+    target: Mapped[str | None] = mapped_column("TARGET", Text)
+    deadline: Mapped[date | None] = mapped_column("DEADLINE")
+    confidence: Mapped[float | None] = mapped_column("CONFIDENCE")
+    needs_review: Mapped[bool] = mapped_column("NEEDS_REVIEW", default=False)
+    classified_at: Mapped[datetime | None] = mapped_column("CLASSIFIED_AT")
+    notified_at: Mapped[datetime | None] = mapped_column("NOTIFIED_AT")
 
     # DB에는 외래키를 만들지 않는다. foreign()은 ORM에 연결 방향만 알려 주는 표시다.
     categories: Mapped[list["NoticeCategory"]] = relationship(
@@ -55,32 +56,32 @@ class Notice(Base):
 class NoticeCategory(Base):
     """공지가 속한 분야 (공지 하나에 여러 개 가능)"""
 
-    __tablename__ = "notice_categories"
+    __tablename__ = "NOTICE_CATEGORIES"
 
-    notice_id: Mapped[int] = mapped_column(primary_key=True)
-    category: Mapped[str] = mapped_column(String(10), primary_key=True)
+    notice_id: Mapped[int] = mapped_column("NOTICE_ID", primary_key=True)
+    category: Mapped[str] = mapped_column("CATEGORY", String(10), primary_key=True)
 
 
 class Subscription(Base):
     """학생이 고른 분야"""
 
-    __tablename__ = "subscriptions"
-    __table_args__ = (UniqueConstraint("chat_id", "category"),)
+    __tablename__ = "SUBSCRIPTIONS"
+    __table_args__ = (UniqueConstraint("CHAT_ID", "CATEGORY"),)
 
-    id: Mapped[int] = mapped_column(primary_key=True)
-    chat_id: Mapped[int] = mapped_column(BigInteger)
-    category: Mapped[str] = mapped_column(String(10))
-    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    id: Mapped[int] = mapped_column("ID", primary_key=True)
+    chat_id: Mapped[int] = mapped_column("CHAT_ID", BigInteger)
+    category: Mapped[str] = mapped_column("CATEGORY", String(10))
+    created_at: Mapped[datetime] = mapped_column("CREATED_AT", server_default=func.now())
 
 
 class SendLog(Base):
     """발송 기록 (timing은 NEW, D7, D1)"""
 
-    __tablename__ = "send_logs"
-    __table_args__ = (UniqueConstraint("notice_id", "chat_id", "timing"),)
+    __tablename__ = "SEND_LOGS"
+    __table_args__ = (UniqueConstraint("NOTICE_ID", "CHAT_ID", "TIMING"),)
 
-    id: Mapped[int] = mapped_column(primary_key=True)
-    notice_id: Mapped[int]
-    chat_id: Mapped[int] = mapped_column(BigInteger)
-    timing: Mapped[str] = mapped_column(String(3))
-    sent_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    id: Mapped[int] = mapped_column("ID", primary_key=True)
+    notice_id: Mapped[int] = mapped_column("NOTICE_ID")
+    chat_id: Mapped[int] = mapped_column("CHAT_ID", BigInteger)
+    timing: Mapped[str] = mapped_column("TIMING", String(3))
+    sent_at: Mapped[datetime] = mapped_column("SENT_AT", server_default=func.now())

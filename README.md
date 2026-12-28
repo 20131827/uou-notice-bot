@@ -177,6 +177,27 @@ https://t.me/봇_아이디?start=scholarship_academic
 - 웹 화면은 Claude 아티팩트의 기능을 쓰도록 만들어져, 이 서버로 열면 두 가지가 다릅니다. 연구 공고 화면은 "공고를 불러오지 못했습니다"로 나오고, 대화의 AI 답변은 낱말 검색으로 바뀝니다. 나머지 화면(대화, 내 장학, 일정, 알림 설정, 직원용 시뮬레이션)은 그대로 열립니다.
 - 화면을 고칠 때는 `web` 폴더의 파일을 고쳐 올립니다. 아티팩트에서 다시 내보낸 파일로 덮어쓰면 저장소에서 고친 내용이 사라지므로, 어느 쪽을 기준으로 할지 팀에서 먼저 맞춥니다.
 
+### 외부에서 열기
+
+웹 서버는 실행한 PC 안에서만 열립니다. 다른 기기에서 보려면 Cloudflare Tunnel로 임시 주소를 만듭니다. 가입이나 방화벽 설정 없이 쓸 수 있습니다. 실행 파일은 저장소에 넣지 않고 각자 `tools` 폴더에 한 번 내려받습니다.
+
+```powershell
+New-Item -ItemType Directory -Force tools
+Invoke-WebRequest https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-windows-amd64.exe -OutFile tools\cloudflared.exe
+```
+
+웹 서버를 켜 둔 채로 다른 PowerShell 창에서 터널을 실행합니다. `Ctrl+C`로 종료합니다.
+
+```powershell
+.\tools\cloudflared.exe tunnel --no-autoupdate --url http://127.0.0.1:8000
+```
+
+출력에 나오는 `https://....trycloudflare.com` 주소를 열면 웹 화면이 나옵니다. 주소가 열리기까지 1분쯤 걸릴 수 있습니다.
+
+- PC, 웹 서버, 터널이 모두 켜져 있는 동안만 열립니다. 주소는 실행할 때마다 바뀝니다.
+- 주소를 아는 사람은 누구나 열 수 있습니다. 밖으로 나가는 것은 `web` 폴더의 화면 파일과 `/api/notices`의 공지뿐이고, 학생 정보와 `.env`는 나가지 않습니다.
+- 임시 터널은 계속 켜져 있다는 보장이 없습니다. 오래 운영하려면 Cloudflare 계정으로 고정 주소 터널을 만들거나 서버에 올립니다.
+
 ## 팀원 개발 환경
 
 팀원은 저장소를 받아 각자 PC에서 개발합니다. 위의 "설치와 실행"을 그대로 따르고, 아래 내용을 함께 지킵니다.

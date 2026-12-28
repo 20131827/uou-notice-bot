@@ -184,10 +184,15 @@ li.wait svg{stroke:var(--re)!important;stroke-width:2.4!important}.cs{display:gr
   <div class="grid" id="grid"></div><p class="sub" id="calnote"></p><div class="cards" id="list"></div>
 </section>
 <style>
+#ntc .nfl{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0 8px}#ntc .nfl button{min-height:36px;padding:4px 12px;border-radius:22px;font-size:14px;white-space:nowrap}#ntc .nfl button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--bg);font-weight:600}#ntc .card{padding-inline:0}#ntc .nb{white-space:pre-wrap;font-size:14px;color:var(--sub)}#ntc .acts a{display:inline-flex;align-items:center;min-height:44px;padding:6px 14px;border:1px solid var(--line);border-radius:12px;font-size:14px;text-decoration:none}#ntc .more{width:100%;margin-top:8px}#ntc .none{margin:16px 0 4px;padding:12px 16px;border-radius:14px;background:var(--soft);font-weight:500}
+@container scr (max-width:899px){#ntc .card{padding-inline:16px}}
+/* 메뉴가 여섯 개라 좁은 휴대폰에서는 글자를 조금 줄인다 */
+@container scr (max-width:420px){nav button{font-size:12px;letter-spacing:-.03em;padding-inline:2px}}
 #rnd .rh{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px}#rnd .rh h2{margin:0;font-size:clamp(16px,4.9cqi,23px);white-space:nowrap}#rnd .rh button{position:relative;flex:none;min-height:30px;padding:3px clamp(8px,2.6cqi,12px);border-color:light-dark(#d5e0fa,#40557f);border-radius:16px;font-size:clamp(12px,3.3cqi,13px);font-weight:600;line-height:1.3;color:var(--key);white-space:nowrap}#rnd .rh button::after{content:"";position:absolute;inset:-8px 0}
 #rnd .fr2{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:14px 0 8px}#rnd .fr2 button{padding:5px 0;font-size:clamp(12px,3.6cqi,14px);border-radius:22px;white-space:nowrap;letter-spacing:-.02em}#rnd .fr2 button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--bg);font-weight:600}
 #rnd .card{padding-inline:0;grid-template-columns:34px minmax(0,1fr)}#rnd .card h3{font-size:16px}#rnd .off .bn{background:var(--bot);color:var(--sub)}#rnd .acts a{display:inline-flex;align-items:center;min-height:44px;padding:6px 14px;border:1px solid var(--line);border-radius:12px;font-size:14px;text-decoration:none}#rnd .none{margin:16px 0 4px;padding:12px 16px;border-radius:14px;background:var(--soft);font-weight:500}
 </style>
+<section id="ntc" aria-label="공지" hidden></section>
 <section id="rnd" aria-label="연구 공고" hidden></section>
 <style>
 fieldset{border:0;padding:0;margin:0 0 26px}legend{font-weight:700;font-size:17px;padding:0;margin-bottom:6px}
@@ -260,7 +265,7 @@ textarea{min-height:180px;resize:vertical}
   </form>
 </div></section>
 </main>
-<nav aria-label="화면"><button id="tab-chat" data-t="chat"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H10l-4 4v-4H4z"/></svg>대화</button><button data-t="sch"><svg viewBox="0 0 24 24"><path d="M12 4 2.500 8.500 12 13l9.500-4.500zM6.500 10.500V16c3 2.500 8 2.500 11 0v-5.500"/></svg>내 장학</button><button data-t="cal"><svg viewBox="0 0 24 24"><path d="M4 6h16v14H4zM4 10.500h16M8.500 3.500v4M15.500 3.500v4"/></svg>일정</button><button data-t="rnd"><svg viewBox="0 0 24 24"><path d="M9.500 3.500h5M10.500 3.500v6L5 19a1 1 0 0 0 .900 1.500h12.200A1 1 0 0 0 19 19l-5.500-9.500v-6M8 14.500h8"/></svg>연구 공고</button><button data-t="set"><svg viewBox="0 0 24 24"><path d="M6 17v-6a6 6 0 0 1 12 0v6l1.500 1.500h-15zM10 21h4"/></svg>알림 설정</button></nav>
+<nav aria-label="화면"><button id="tab-chat" data-t="chat"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H10l-4 4v-4H4z"/></svg>대화</button><button data-t="sch"><svg viewBox="0 0 24 24"><path d="M12 4 2.500 8.500 12 13l9.500-4.500zM6.500 10.500V16c3 2.500 8 2.500 11 0v-5.500"/></svg>내 장학</button><button data-t="cal"><svg viewBox="0 0 24 24"><path d="M4 6h16v14H4zM4 10.500h16M8.500 3.500v4M15.500 3.500v4"/></svg>일정</button><button data-t="ntc"><svg viewBox="0 0 24 24"><path d="M6 3.500h12v17H6zM9 8h6M9 12h6M9 16h3.500"/></svg>공지</button><button data-t="rnd"><svg viewBox="0 0 24 24"><path d="M9.500 3.500h5M10.500 3.500v6L5 19a1 1 0 0 0 .900 1.500h12.200A1 1 0 0 0 19 19l-5.500-9.500v-6M8 14.500h8"/></svg>연구 공고</button><button data-t="set"><svg viewBox="0 0 24 24"><path d="M6 17v-6a6 6 0 0 1 12 0v6l1.500 1.500h-15zM10 21h4"/></svg>알림 설정</button></nav>
 <div id="sheet" hidden></div><div id="toast" role="status" hidden></div>
 </div></div></div></div></div>
 <script src="rs.js"></script>
@@ -269,24 +274,7 @@ textarea{min-height:180px;resize:vertical}
 const $=i=>document.getElementById(i);
 let ph=false;const SW=()=>$('scr').clientWidth;
 const h=(t,p={},...k)=>{const e=document.createElement(t);for(const[a,v]of Object.entries(p))a==='on'?e.addEventListener('click',v):a in e?e[a]=v:e.setAttribute(a,v);e.append(...k.filter(x=>x!=null));return e};
-const SCH='https://ir.ulsan.ac.kr/ir/2653';
-// 날짜가 있는 항목: key 'end'는 마감일 기준, 'start'는 시작일 기준 알림. no: 신청할 수 없는 상태와 이유
-const BASE=[
-{id:'kosaf',ap:'https://www.kosaf.go.kr',f:'장학',t:'2027학년도 1학기 국가장학금 1차 신청',s:'2026-11-24',e:'2027-01-07',key:'end',w:'신입·재학·복학·편입·재입학 예정 등 모든 대학생. 재학생은 1차 신청이 원칙. 마감일은 18시까지. 한국장학재단 누리집이나 앱에서 신청.',c:'학생복지팀 052-259-2024 · 한국장학재단 1599-2000',u:'https://www.hkilbo.kr/news/articleView.html?idxno=145097',no:{대학원:'학부생 대상'}},
-{id:'kosafdoc',ap:'https://www.kosaf.go.kr',f:'장학',t:'국가장학금 1차 서류 제출·가구원 동의',s:'2026-11-24',e:'2027-01-14',key:'end',w:'1차 신청자 중 서류 제출이나 가구원 정보제공 동의가 필요한 학생. 마감일은 18시까지.',c:'학생복지팀 052-259-2024 · 한국장학재단 1599-2000',u:'https://www.sstoday.co.kr/news/1043477',no:{대학원:'학부생 대상'}},
-{id:'work',ap:'https://www.kosaf.go.kr',f:'장학',t:'2027학년도 1학기 국가근로장학금 1차 신청',s:'2026-11-24',e:'2027-01-07',key:'end',w:'국가장학금 1차와 같은 기간에 한국장학재단에서 신청.',c:'근로장학 담당 학생복지팀 052-259-2030',u:'https://policysupporter.com/posts/national-scholarship-2027-1/',no:{}},
-{id:'busanjin',f:'장학',t:'제31회 부산진구장학회 일반장학생 선발',s:'2027-01-06',e:'2027-01-15',key:'end',w:'대학생 43명 선발. 부산진구청 14층 장학회 사무국 접수. 거주지·성적 등 자격은 선발 공고문에서 확인 필요.',c:'부산진구장학회 051-802-6469 · 교외장학 052-259-2030',u:'https://mkc.ac.kr/?mod=document&page_id=3984&uid=42802',no:{}},
-{id:'grade',f:'학사',t:'2026-2학기 성적열람',s:'2026-12-28',e:'2026-12-30',key:'start',w:'2026-2학기 수강생',c:'학사관리팀 052-259-2016',u:SCH,no:{휴학:'2학기 수강생 대상'}},
-{id:'leave',f:'학사',t:'2027-1학기 휴·복학 신청',s:'2027-01-07',e:'2027-01-11',key:'start',w:'2027-1학기에 휴학하거나 복학하려는 학생',c:'학사관리팀 052-259-2016',u:SCH,no:{}},
-{id:'winter',f:'학사',t:'2026학년도 겨울계절수업',s:'2026-12-22',e:'2027-01-13',key:'start',w:'겨울계절수업 수강생',c:'학사관리팀 052-259-2016',u:SCH,no:{}},
-{id:'wgrade',f:'학사',t:'겨울계절수업 성적열람',s:'2027-01-20',e:'2027-01-21',key:'start',w:'겨울계절수업 수강생',c:'학사관리팀 052-259-2016',u:SCH,no:{}},
-{id:'grad',f:'학사',t:'제54회 전기 학위수여식',s:'2027-02-19',e:'2027-02-19',key:'start',w:'졸업 예정자',c:'학사관리팀 052-259-2016',u:SCH,no:{}},
-{id:'reg',f:'학사',t:'2027-1학기 수강신청',s:'2027-02-22',e:'2027-02-24',key:'start',w:'2027-1학기 재학·복학 예정자',c:'학사관리팀 052-259-2016',u:SCH,no:{}},
-{id:'pay',f:'학사',t:'2027-1학기 등록',s:'2027-02-22',e:'2027-02-25',key:'start',w:'2027-1학기 재학·복학 예정자',c:'회계팀 052-259-2055',u:SCH,no:{}},
-{id:'ent',f:'학사',t:'2027학년도 입학식·신입생 수강신청',s:'2027-02-26',e:'2027-02-26',key:'start',w:'2027학년도 신입생',c:'학사관리팀 052-259-2016',u:SCH,no:{}},
-{id:'bts',f:'연구',t:'BTS 실전문제연구팀',s:'',e:'',key:'end',w:'학부생 팀. 활동비는 팀당 600만원 내외. 휴학생은 제외. 울산대 모집 일정은 산학협력단 확인 필요.',c:'산학협력단',u:'',no:{휴학:'휴학생 제외',대학원:'학부생 대상'}},
-{id:'master',f:'연구',t:'한국연구재단 석사과정생 연구장려금',s:'',e:'',key:'end',w:'전일제 석사과정생. 2026년 기준 연 1,200만원. 휴학생·수료생 제외. 2027년 접수 일정은 공고 확인 필요. IRIS 신청 뒤 산학협력단 승인까지 끝나야 접수 완료.',c:'산학협력단',u:'https://cbe.snu.ac.kr/cbe/common/file/fileDown.do?atchFileId=e07278cab25e481aaad31d191d2bbae3&fileSn=2',no:{학부:'석사과정생 대상',휴학:'휴학생 제외'}},
-{id:'dorm',f:'기숙사',t:'2027-1학기 기숙사 입사신청',s:'',e:'',key:'end',w:'학사일정에 아직 날짜가 없음. 학생생활관 공지 확인 필요.',c:'학생생활관 운영팀 052-259-2661',u:'https://www.ulsan.ac.kr/kor/CMS/Contents/Contents.do?mCode=MN243',no:{}}];
+// 일정과 공지는 화면에 적어 두지 않고 /api/notices(봇과 같은 DB)에서 읽는다. key 'end'는 마감일 기준, 'start'는 시작일 기준 알림
 const CONTACT=[['국가장학·학자금대출','학생복지팀 052-259-2024'],['교내장학','학생복지팀 052-259-2029'],['교외·근로장학','학생복지팀 052-259-2030'],['수강신청·성적·휴학·복학·졸업','학사관리팀 052-259-2016'],['교환학생·인턴십 학점 인정','학사관리팀 052-259-1348'],['등록금','회계팀 052-259-2055'],['기숙사','학생생활관 운영팀 052-259-2661'],['대학원 장학','일반대학원 052-259-2083']];
 const FIELDS={장학:'교내·국가·외부 재단',학사:'수강신청, 성적열람, 휴·복학',일반:'학교 일반공지',행사:'특강, 행사',취업:'채용, 취업 지원',연구:'학부생·대학원생 연구 프로그램',기숙사:'입사신청, 납부, 퇴사'};
 const STAT={학부:'학부 재학',휴학:'학부 휴학',대학원:'대학원 재학'};
@@ -303,15 +291,18 @@ const W='일월화수목금토',ko=s=>{const d=D(s);return`${d.getMonth()+1}월 
 let RN=[],rAt='',rSt='load',rf='전체',rd='';
 let sim='',now=()=>sim||iso(new Date()),tab='chat',month='',pick='',sample=null,busy=false;
 // 우리 서버의 /api/notices에서 읽은 공지. 봇과 같은 DB다. Claude 안처럼 서버가 없는 곳에서는 비어 있다
-let DBN=[];
-const all=()=>[...S.add,...BASE,...DBN,...RN],byId=id=>all().find(x=>x.id===id);
+let DBN=[],dbSt='load',nf='전체',nn=30;
+const all=()=>[...S.add,...DBN,...RN],byId=id=>all().find(x=>x.id===id);
+// DB 공지는 분야가 여러 개일 수 있다. 하나라도 고른 분야면 내 일정이다
+const fs=x=>x.fs||[x.f],inF=x=>fs(x).some(f=>S.f.includes(f)),inMy=x=>(inF(x)||S.inc.includes(x.id))&&!x.no[S.st]&&!S.done.includes(x.id);
 const kd=x=>x[x.key==='start'?'s':'e']||x.e||x.s;
-const open=x=>!x.e||x.e>=now();
-const mine=()=>all().filter(x=>(S.f.includes(x.f)||S.inc.includes(x.id))&&!x.no[S.st]&&!S.done.includes(x.id)&&open(x));
+// 날짜가 없는 DB 공지는 게시한 지 30일까지만 열린 것으로 본다. 지난 공지가 '날짜 미정'으로 계속 남지 않게 하기 위해서다
+const open=x=>x.e?x.e>=now():!x.p||x.p>=plus(now(),-30);
+const mine=()=>all().filter(x=>inMy(x)&&open(x));
 const byDate=(a,b)=>(kd(a)||'9')<(kd(b)||'9')?-1:1;
-const rcv=x=>S.on&&(S.f.includes(x.f)||S.inc.includes(x.id))&&!S.off.includes(x.id);
+const rcv=x=>S.on&&(inF(x)||S.inc.includes(x.id))&&!S.off.includes(x.id);
 const setOn=v=>{S.on=v;save();draw();toast(v?'전체 알림 켜짐':'전체 알림 꺼짐')};
-const flipA=x=>{if(rcv(x))S.off.push(x.id);else{S.off=S.off.filter(i=>i!==x.id);if(!S.f.includes(x.f)&&!S.inc.includes(x.id))S.inc.push(x.id);if(!S.on)return setOn(true)}save();draw()};
+const flipA=x=>{if(rcv(x))S.off.push(x.id);else{S.off=S.off.filter(i=>i!==x.id);if(!inF(x)&&!S.inc.includes(x.id))S.inc.push(x.id);if(!S.on)return setOn(true)}save();draw()};
 const alerts=()=>!S.on?[]:mine().filter(x=>kd(x)&&!S.off.includes(x.id)).flatMap(x=>[7,1].map(n=>({n,x,d:plus(kd(x),-n)})));
 
 const seen=new Set();
@@ -326,7 +317,7 @@ function card(x){
   const lk=[x.u?h('a',{href:x.u,target:'_blank',rel:'noopener'},'출처 보기'):null,g?h('a',{href:g,target:'_blank',rel:'noopener'},'구글캘린더에 추가'):null].filter(Boolean),d=k&&D(k);
   return h('article',{className:'card'},
     h('div',{className:'leaf'},...(d?[(d.getMonth()+1)+'월',h('b',{},String(d.getDate())),W[d.getDay()]+'요일']:['날짜',h('b',{},'?'),'미정'])),
-    h('div',{},h('small',{},x.f+(x.id.startsWith('n')?' · 직접 등록':'')+(x.db?' · 수집한 공지':'')),
+    h('div',{},h('small',{},fs(x).join(' · ')+(x.id.startsWith('n')?' · 직접 등록':'')),
       h('div',{className:'hd'},h('h3',{},x.t),h('span',{className:'dd'+(n!=null&&n>=0&&n<=7?' hot':n==null||n<0?' off':'')},dd)),
       k?h('p',{className:'when'},(x.s&&x.s!==x.e?ko(x.s)+' ~ ':'')+ko(x.e||x.s)):null,
       h('p',{className:'sub'},why?`지원 불가: ${why}`:x.f==='학사'?'해당 여부 확인 필요':'조건 확인 필요'),
@@ -448,11 +439,11 @@ ${kb}<목록>${JSON.stringify(list)}</목록>
 }
 function mode(){if(!sample)$('mode').textContent='현재 낱말 검색으로 답변. 개인정보 제외하고 입력'}
 $('bell').onclick=()=>setOn(!S.on);$('on').onchange=e=>setOn(e.target.checked);
-$('ask').onsubmit=e=>{e.preventDefault();const q=$('q').value.trim();if(!q||busy)return;talked=true;$('q').value='';if(SW()<900&&S.sc.con){fold=true;drawPin()}S.log.push({r:'me',t:q});drawLog(1);if(/장학/.test(q)&&/(받을|가능|맞는|추천|자격|조건|내가|나한테)/.test(q)){if(S.sc.con)return reach();say('"내 장학"에서 학교 정보를 동기화하거나 직접 입력하면 신청할 수 있는 장학과 조건이 조금 부족한 장학을 나눠서 알려 드려요. 우선 접수 중인 장학부터 보여 드릴게요.',all().filter(x=>x.f==='장학'&&open(x)).sort(byDate).slice(0,3).map(x=>x.id));return}const x=exact(q);if(x)return say(tell(x,q),[x.id]);const last=S.log.filter(m=>m.r==='bot').pop(),rs=window.RSK&&(RSK.is(q)||!!(last?.rs||last?.n?.length));if(rs){const k=RSK.quick(q);if(k&&(!sample||RSK.solo(q,k)))return rsSay(k,1);if(!sample&&RSK.is(q)||!sample&&RSK.best(q)!=='menu')return rsSay(RSK.best(q),1);if(k)return askAI(q,rs,k)}sample?askAI(q,rs):local(q)};
+$('ask').onsubmit=e=>{e.preventDefault();const q=$('q').value.trim();if(!q||busy)return;talked=true;$('q').value='';if(SW()<900&&S.sc.con){fold=true;drawPin()}S.log.push({r:'me',t:q});drawLog(1);if(/장학/.test(q)&&/(받을|가능|맞는|추천|자격|조건|내가|나한테)/.test(q)){if(S.sc.con)return reach();say('"내 장학"에서 학교 정보를 동기화하거나 직접 입력하면 신청할 수 있는 장학과 조건이 조금 부족한 장학을 나눠서 알려 드려요. 우선 접수 중인 장학부터 보여 드릴게요.',all().filter(x=>fs(x).includes('장학')&&open(x)).sort(byDate).slice(0,3).map(x=>x.id));return}const x=exact(q);if(x)return say(tell(x,q),[x.id]);const last=S.log.filter(m=>m.r==='bot').pop(),rs=window.RSK&&(RSK.is(q)||!!(last?.rs||last?.n?.length));if(rs){const k=RSK.quick(q);if(k&&(!sample||RSK.solo(q,k)))return rsSay(k,1);if(!sample&&RSK.is(q)||!sample&&RSK.best(q)!=='menu')return rsSay(RSK.best(q),1);if(k)return askAI(q,rs,k)}sample?askAI(q,rs):local(q)};
 $('q').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.isComposing)e.stopPropagation()});
 const ask=(t,f)=>{if(busy)return;talked=true;S.log.push({r:'me',t});f()};
 const who=()=>{S.log.push({r:'bot',who:1,t:'담당 부서예요. 연결이 안 되면 대표번호\n052-277-3101로 문의해 주세요.'});save();drawLog(1)};
-const Q={'휴학·복학 일정':()=>say(tell(byId('leave'),''),['leave']),'장학 정보':null,'연구 기회':()=>{const own=all().filter(x=>x.f==='연구'&&!x.rn&&!x.no[S.st]&&open(x)).sort(byDate),nt=RN.filter(x=>rs(x)==='접수중').sort(byDate),ids=[...own.slice(0,Math.max(2,3-nt.length)),...nt].slice(0,3).map(x=>x.id);S.log.push({r:'bot',rb:1,ids,t:ids.length?'지금 살펴볼 연구 공고예요. 누르면 대상과 문의처가 나와요.':'지금 접수 중인 연구 공고는 없어요.'});save();drawLog(1)},'담당자 찾기':who};
+const Q={'휴학·복학 일정':()=>{const x=all().filter(x=>x.f==='학사'&&x.s&&open(x)&&/휴학|복학|휴·복학/.test(x.t)).sort(byDate)[0];x?say(tell(x,''),[x.id]):say('지금 등록된 휴학·복학 일정이 없어요.\n학사관리팀 052-259-2016에 문의해 주세요.')},'장학 정보':null,'연구 기회':()=>{const own=all().filter(x=>fs(x).includes('연구')&&!x.rn&&!x.no[S.st]&&open(x)).sort(byDate),nt=RN.filter(x=>rs(x)==='접수중').sort(byDate),ids=[...own.slice(0,Math.max(2,3-nt.length)),...nt].slice(0,3).map(x=>x.id);S.log.push({r:'bot',rb:1,ids,t:ids.length?'지금 살펴볼 연구 공고예요. 누르면 대상과 문의처가 나와요.':'지금 접수 중인 연구 공고는 없어요.'});save();drawLog(1)},'담당자 찾기':who};
 // 대화만 지운다. 동의한 학생 정보와 설정, 미리보기 날짜는 그대로
 $('clr').onclick=()=>{hello();drawPin();if(SW()<900)show('chat');drawLog(1)};
 // 처음 온 학생의 화면으로. 직원이 등록한 공지는 남긴다
@@ -460,7 +451,7 @@ $('again').onclick=()=>{S={...fresh(),add:S.add};sim='';month='';pick='';flt.cle
 $('quick').append(...Object.entries(Q).map(([t,f])=>h('button',{on:()=>f?ask(t,f):(show('sch'),$('sch').scrollTop=0)},t)));
 
 function drawCal(){
-  month=month||now().slice(0,7);const[y,m]=month.split('-').map(Number),items=mine().filter(kd);
+  month=month||now().slice(0,7);const[y,m]=month.split('-').map(Number),items=all().filter(x=>inMy(x)&&kd(x));
   $('mt').textContent=`${y}년 ${m}월`;
   const c=[...W].map(w=>h('span',{},w));for(let i=0;i<new Date(y,m-1,1).getDay();i++)c.push(h('span'));
   for(let d=1;d<=new Date(y,m,0).getDate();d++){const s=iso(new Date(y,m-1,d)),a=items.filter(x=>kd(x)===s),n=diff(s,now());
@@ -494,12 +485,26 @@ function drawRnd(){const b=$('rnd'),fid=document.activeElement?.id,head=[h('div'
 function setRnd(v){const day=s=>/^\d{4}-\d\d-\d\d$/.test(s||'')?s:'',S1=x=>String(x??'');if(!Array.isArray(v?.items))return;
   RN=v.items.filter(x=>/^r\d+$/.test(x?.id)&&x.t).map(x=>({id:x.id,rn:1,f:'연구',t:S1(x.t),s:day(x.s),e:day(x.e),key:'end',dept:S1(x.dept),org:S1(x.org),amt:S1(x.amt),w:`${S1(x.dept)} ${S1(x.org)} 공고. 지원 자격은 NTIS 원문에서 확인 필요.`,c:S1(x.org),u:S1(x.u).startsWith('https://www.ntis.go.kr/')?x.u:'',no:{}}));
   rAt=S1(v.at);rSt='ok';draw();daily(1)}
-// /api/notices의 공지를 일정 형식으로 바꾼다. 분야가 여러 개면 첫 분야로 넣는다. 학사는 봇과 같이 시작일 기준이다
-// 날짜가 없는 공지는 게시한 지 30일이 지나면 뺀다. 지난 공지가 '날짜 미정'으로 계속 남지 않게 하기 위해서다
-function setDb(v){const day=s=>/^\d{4}-\d\d-\d\d$/.test(s||'')?s:'',S1=x=>String(x??'');if(!Array.isArray(v?.notices))return;
-  DBN=v.notices.filter(x=>x?.title&&FIELDS[x.categories?.[0]]&&(day(x.start_date)||day(x.deadline)||day(x.posted_at)>=plus(now(),-30))).map(x=>{const f=x.categories[0],s=day(x.start_date),e=day(x.deadline);
-    return{id:'db'+x.id,db:1,f,t:S1(x.title),s:s||e,e:e||s,key:f==='학사'?'start':'end',w:(x.target?S1(x.target):'대상은 공지 본문에서 확인 필요')+(x.needs_review?' · 자동으로 분류한 내용이라 확인 필요':''),c:S1(x.contact),u:/^https?:\/\//.test(S1(x.url))?x.url:'',no:{}}});
-  draw();daily(1)}
+// /api/notices의 공지를 일정 형식으로 바꾼다. f는 첫 분야, fs는 모든 분야, p는 게시일이다. 학사는 봇과 같이 시작일 기준이다
+function setDb(v){const day=s=>/^\d{4}-\d\d-\d\d$/.test(s||'')?s:'',S1=x=>String(x??'');if(!Array.isArray(v?.notices)){dbSt='fail';return drawNtc()}
+  DBN=v.notices.filter(x=>x?.title&&day(x.posted_at)&&FIELDS[x.categories?.[0]]).map(x=>{const fs=x.categories.filter(f=>FIELDS[f]),f=fs[0],s=day(x.start_date),e=day(x.deadline);
+    return{id:'db'+x.id,db:1,f,fs,t:S1(x.title),s:s||e,e:e||s,p:day(x.posted_at),key:f==='학사'?'start':'end',rv:!!x.needs_review,w:(x.target?S1(x.target):'대상은 공지 본문에서 확인 필요')+(x.needs_review?' · 자동으로 분류한 내용이라 확인 필요':''),c:S1(x.contact),body:S1(x.body).trim(),u:/^https?:\/\//.test(S1(x.url))?x.url:'',no:{}}});
+  dbSt='ok';draw();daily(1)}
+// 공지 화면: DB에 수집한 공지를 최근 게시 순으로 보여 준다. 마감이 지난 공지도 함께 나온다
+function ncard(x){const k=kd(x),n=k?diff(k,now()):null,st=!k?'':x.e<now()?'종료':n>0?'D-'+n:n?'진행 중':'오늘',d=D(x.p),key='t'+x.id;
+  return h('article',{className:'card'},h('div',{className:'leaf'},(d.getMonth()+1)+'월',h('b',{},String(d.getDate())),'게시'),
+    h('div',{},h('small',{},fs(x).join(' · ')+(x.rv?' · 확인 필요':'')),
+      h('div',{className:'hd'},h('h3',{},x.t),st?h('span',{className:'dd'+(st==='종료'?' off':n>=0&&n<=7?' hot':'')},st):null),
+      k?h('p',{className:'when'},(x.s!==x.e?ko(x.s)+' ~ ':'')+ko(x.e)+(x.s!==x.e?'':x.key==='start'?' 시작':' 마감')):null,
+      h('details',{open:seen.has(key),ontoggle:e=>seen[e.target.open?'add':'delete'](key)},h('summary',{},'대상과 본문'),h('p',{},'대상 ',x.w),h('p',{},'문의 ',...hi(x.c||'담당 부서 확인 필요')),
+        h('p',{className:'nb'},x.body?x.body.slice(0,400)+(x.body.length>400?'…':''):'본문이 이미지로 올라온 공지예요. 원문에서 확인해 주세요.'),
+        h('div',{className:'acts'},k&&n>0?h('button',{'aria-pressed':String(rcv(x)),on:()=>flipA(x)},rcv(x)?'알림 켜짐':'알림 받기'):null,k?h('button',{on:()=>toCal(k)},'일정에서 보기'):null,x.u?link(x.u,'원문 보기'):null))))}
+function drawNtc(){const b=$('ntc'),cnt=k=>k==='전체'?DBN.length:DBN.filter(x=>fs(x).includes(k)).length,l=DBN.filter(x=>nf==='전체'||fs(x).includes(nf));
+  b.replaceChildren(h('h2',{},'학교 공지'),h('p',{className:'sub'},dbSt==='ok'?`수집한 공지 ${DBN.length}건을 최근 게시 순으로 보여 줍니다. 분야, 대상, 마감일은 AI가 공지에서 뽑았습니다.`:dbSt==='load'?'공지를 불러오는 중…':'공지를 불러오지 못했습니다. 공지 서버가 켜져 있는지 확인해 주십시오.'),
+    dbSt==='ok'?h('div',{className:'nfl',role:'group','aria-label':'분야'},...['전체',...Object.keys(FIELDS)].map(k=>h('button',{'aria-pressed':String(nf===k),on:()=>{nf=k;nn=30;drawNtc();b.scrollTop=0}},`${k} ${cnt(k)}`))):null,
+    h('div',{className:'cards'},...l.slice(0,nn).map(ncard)),
+    dbSt==='ok'&&!l.length?h('p',{className:'none'},'해당하는 공지 없음'):null,
+    l.length>nn?h('button',{className:'more',on:()=>{nn+=30;drawNtc()}},`더 보기 (${l.length-nn}건 남음)`):null)}
 const step=n=>{const[y,m]=month.split('-').map(Number);month=iso(new Date(y,m-1+n,1)).slice(0,7);pick='';drawCal()};
 $('pm').onclick=()=>step(-1);$('nm').onclick=()=>step(1);
 const TG_BOT='UOU_3JO_BOT',TG_CODE={장학:'scholarship',학사:'academic',일반:'general',행사:'event',취업:'job',연구:'research',기숙사:'dorm'};
@@ -507,7 +512,7 @@ function drawSet(){
   const tf=Object.keys(TG_CODE).filter(f=>S.f.includes(f)),ta=$('tglink');
   if(tf.length){ta.href=`https://t.me/${TG_BOT}?start=${tf.map(f=>TG_CODE[f]).join('_')}`;ta.removeAttribute('aria-disabled')}else{ta.removeAttribute('href');ta.setAttribute('aria-disabled','true')}
   $('tgnote').textContent=tf.length?`지금 고른 분야(${tf.join(', ')})를 텔레그램 알림봇에 넘깁니다. 텔레그램이 열리면 "시작"을 눌러 주세요.`:'분야를 하나 이상 고르면 텔레그램으로 알림을 받을 수 있습니다.';
-  $('fields').replaceChildren(...Object.entries(FIELDS).map(([f,t])=>{const n=all().filter(x=>x.f===f&&open(x)).length;return h('label',{className:'opt'},h('input',{type:'checkbox',id:'f-'+f,checked:S.f.includes(f),onchange:e=>{S.f=e.target.checked?[...S.f,f]:S.f.filter(x=>x!==f);save();draw()}}),h('span',{},f,h('small',{},t)),h('small',{},n?n+'건':'데이터 연결 전'))}));
+  $('fields').replaceChildren(...Object.entries(FIELDS).map(([f,t])=>{const n=all().filter(x=>fs(x).includes(f)&&open(x)).length;return h('label',{className:'opt'},h('input',{type:'checkbox',id:'f-'+f,checked:S.f.includes(f),onchange:e=>{S.f=e.target.checked?[...S.f,f]:S.f.filter(x=>x!==f);save();draw()}}),h('span',{},f,h('small',{},t)),h('small',{},n+'건'))}));
 }
 $('wipe').onclick=()=>{try{localStorage.removeItem(KEY)}catch{}S=fresh();sim='';view='';fm=null;S.log=[{r:'bot',t:'설정과 대화를 모두 지웠어요. 알림 설정에서 분야를 다시 골라 주세요.'}];S.f=[];draw();drawLog(1)};
 $('d-f').append(...Object.keys(FIELDS).map(f=>h('option',{},f)));
@@ -526,7 +531,7 @@ $('draft').onsubmit=e=>{e.preventDefault();const s=$('d-s').value,en=$('d-e').va
 
 // 지금 상태는 내 장학에 입력하거나 동기화한 학적에서 가져온다. 없으면 빈 값이라 어떤 공고도 불가로 보지 않는다
 const SL={재학:'학부 재학',휴학:'학부 휴학',대학원:'대학원 재학'};
-function draw(){S.st={재학:'학부',휴학:'휴학',대학원:'대학원'}[P().st]||'';$('today').textContent=(sim?'미리보기 ':'')+ko(now());$('bell').setAttribute('aria-pressed',S.on);$('bell').lastElementChild.textContent='알림 '+(S.on?'ON':'OFF');$('on').checked=S.on;drawNear();$('back').hidden=!sim;drawPin();drawLog();drawSch();drawSim();drawCal();drawRnd();drawSet()}
+function draw(){S.st={재학:'학부',휴학:'휴학',대학원:'대학원'}[P().st]||'';$('today').textContent=(sim?'미리보기 ':'')+ko(now());$('bell').setAttribute('aria-pressed',S.on);$('bell').lastElementChild.textContent='알림 '+(S.on?'ON':'OFF');$('on').checked=S.on;drawNear();$('back').hidden=!sim;drawPin();drawLog();drawSch();drawSim();drawCal();drawNtc();drawRnd();drawSet()}
 // ---- 장학 매칭: 판정은 아래 규칙으로만 한다. 학생 값은 AI로 보내지 않는다.
 const STU=[
 {n:'3학년 A',d:'기계공학, 상담 이력 없음',one:'미선정',st:'재학',y:3,col:'공과대학',gpa:3.62,cr:15,cg:3.41,cc:88,pg:3.55,pcr:17,co:0,mi:120,inc:'라',home:null,en:780},
@@ -812,7 +817,7 @@ document.querySelectorAll('#staff .seg button').forEach(b=>b.onclick=()=>seg(b.d
 function drawNear(){const x=mine().filter(x=>kd(x)&&kd(x)>=now()&&!(kd(x)===now()&&x.key==='start')).sort(byDate)[0],e=$('near');
   e.replaceChildren(h('span',{},h('small',{},'가장 가까운 일정'),h('b',{},x?x.t:'예정된 일정 없음')),x?h('span',{className:'k'},diff(kd(x),now())?'D-'+diff(kd(x),now()):'오늘'):'');
   e.onclick=()=>{if(x){month=kd(x).slice(0,7);pick=kd(x)}show('cal');drawCal()}}
-function show(t){tab=t;$('app').dataset.tab=t;if(t!=='staff')stop();for(const s of['chat','sch','cal','rnd','set','staff'])$(s).hidden=s!==t;document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===t));document.body.classList.toggle('wide',t==='staff');document.querySelectorAll('#view [data-v]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===(t==='staff'?'staff':ph?'ph':'pc')));drawPin();if(t==='chat')drawLog(1)}
+function show(t){tab=t;$('app').dataset.tab=t;if(t!=='staff')stop();for(const s of['chat','sch','cal','ntc','rnd','set','staff'])$(s).hidden=s!==t;document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===t));document.body.classList.toggle('wide',t==='staff');document.querySelectorAll('#view [data-v]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===(t==='staff'?'staff':ph?'ph':'pc')));drawPin();if(t==='chat')drawLog(1)}
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>show(b.dataset.t));
 // 핸드폰/PC 미리보기: 폭이 바뀌면 화면 구성도 실제처럼 바뀐다
 let wasWide=null;
@@ -837,7 +842,7 @@ hot?.ready?hot.ready(start):start(hot?.data);
 (async()=>{const bad=()=>{if(rSt==='load'){rSt='fail';drawRnd()}};setTimeout(bad,10000);
   try{const db=await window.claude?.use('db');if(!db)return bad();db.doc('ntis/latest').onSnapshot(s=>{if(s.exists)setRnd(s.data());else if(!s.metadata?.fromCache)bad()},bad)}catch{bad()}})();
 (async()=>{try{sample=await window.claude?.use('sample')||null}catch{}mode()})();
-(async()=>{try{const r=await fetch('/api/notices');if(r.ok)setDb(await r.json())}catch{}})();
+(async()=>{try{const r=await fetch('/api/notices');if(r.ok)return setDb(await r.json())}catch{}dbSt='fail';drawNtc()})();
 }
 </script>
 </body>

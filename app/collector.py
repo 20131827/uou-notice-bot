@@ -56,7 +56,8 @@ def fetch_from_school_api() -> list[dict]:
         if row["게시판구분코드"] in UWIN_BOARDS:
             notices.append(
                 {
-                    "board_id": "UWIN",
+                    # 글 번호가 게시판마다 따로 매겨지므로 게시판 값까지 붙인다. 예: UWIN-학사공지
+                    "board_id": f"UWIN-{row['게시판구분코드']}",
                     "external_id": str(row["공지사항번호"]),
                     "title": html.unescape(row["제목"]).strip(),
                     "body": to_text(row["내용"]),
@@ -69,7 +70,7 @@ def fetch_from_school_api() -> list[dict]:
         if row["게시판구분코드"] in HOME_BOARDS:
             notices.append(
                 {
-                    "board_id": "HOME",
+                    "board_id": f"HOME-{row['게시판구분코드']}",
                     "external_id": str(row["공지사항번호"]),
                     "title": html.unescape(row["제목"]).strip(),
                     # 본문이 이미지뿐인 공지는 내용텍스트가 비어 있어 제목만으로 분류된다.

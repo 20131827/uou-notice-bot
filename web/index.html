@@ -89,6 +89,7 @@ main>section:not(#chat) .cards{width:100%;box-shadow:none}
 .dd{flex:none;font-weight:700;font-size:15px;line-height:1.7;white-space:nowrap;color:var(--key)}
 .dd.hot{background:var(--btn);color:#fff;padding:0 10px;border-radius:14px}
 .dd.off{color:var(--sub);font-weight:500}
+.card.chk>.leaf,.card.chk>div>:not(.acts){opacity:.45}.card.chk h3{text-decoration:line-through}
 .card p{margin:3px 0 0;font-size:15px}.when{font-weight:600}
 .acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.acts button{font-size:14px;padding:6px 14px;background:none}
 .acts button[aria-pressed=true]{background:var(--soft);border-color:var(--soft);font-weight:600}
@@ -209,7 +210,7 @@ textarea{min-height:180px;resize:vertical}
   <h2>받을 알림 선택</h2><p class="sub">고른 분야만 마감 7일 전과 1일 전에 알려 드립니다.</p>
   <fieldset><legend>전체 알림</legend><label class="opt"><input type="checkbox" id="on"><span>알림 받기<small>끄면 모든 알림을 보내지 않습니다.</small></span></label></fieldset>
   <fieldset><legend>분야</legend><div id="fields"></div></fieldset>
-  <fieldset><legend>알림 받을 곳</legend><p class="sub" id="tgnote"></p><div class="chs"><a class="tglink" id="tglink" target="_blank" rel="noopener">텔레그램으로 알림 받기</a><button type="button" class="tglink soon" disabled>카카오톡으로 알림 받기<small>준비 중</small></button><button type="button" class="tglink soon" disabled>캠퍼스락으로 알림 받기<small>준비 중</small></button></div><p class="sub">카카오톡과 캠퍼스락 알림은 준비 중입니다. 지금은 텔레그램으로 받을 수 있습니다.</p><p class="sub">텔레그램에는 고른 분야만 전달됩니다. 내 장학에 입력한 정보, 일정별 알림 끄기, 완료 표시는 전달되지 않으며 텔레그램에서 따로 설정합니다.</p></fieldset>
+  <fieldset><legend>알림 받을 곳</legend><p class="sub" id="tgnote"></p><div class="chs"><a class="tglink" id="tglink" target="_blank" rel="noopener">텔레그램으로 알림 받기</a><button type="button" class="tglink soon" disabled>카카오톡으로 알림 받기<small>준비 중</small></button><button type="button" class="tglink soon" disabled>캠퍼스락으로 알림 받기<small>준비 중</small></button></div><p class="sub">카카오톡과 캠퍼스락 알림은 준비 중입니다. 지금은 텔레그램으로 받을 수 있습니다.</p><p class="sub">텔레그램에는 고른 분야만 전달됩니다. 내 장학에 입력한 정보, 일정별 알림 끄기, 체크는 전달되지 않으며 텔레그램에서 따로 설정합니다.</p></fieldset>
   <p class="sub">설정과 대화는 이 브라우저에만 저장됩니다. 내 장학에 입력한 정보는 정해진 규칙으로만 비교하고 AI에 보내지 않습니다.</p>
   <button id="wipe">설정과 대화 모두 지우기</button>
 </section>
@@ -296,11 +297,12 @@ let sim='',now=()=>sim||iso(new Date()),tab='chat',month='',pick='',sample=null,
 let DBN=[],dbSt='load',nf='전체',nn=30;
 const all=()=>[...S.add,...DBN,...RN],byId=id=>all().find(x=>x.id===id);
 // DB 공지는 분야가 여러 개일 수 있다. 하나라도 고른 분야면 내 일정이다
-const fs=x=>x.fs||[x.f],inF=x=>fs(x).some(f=>S.f.includes(f)),inMy=x=>(inF(x)||S.inc.includes(x.id))&&!x.no[S.st]&&!S.done.includes(x.id);
+// 체크한 일정(S.done)은 내 일정에 흐리게 남긴다. 챙길 일정(mine)과 알림에서만 뺀다
+const fs=x=>x.fs||[x.f],inF=x=>fs(x).some(f=>S.f.includes(f)),chk=x=>S.done.includes(x.id),inMy=x=>(inF(x)||S.inc.includes(x.id))&&!x.no[S.st];
 const kd=x=>x[x.key==='start'?'s':'e']||x.e||x.s;
 // 날짜가 없는 DB 공지는 게시한 지 30일까지만 열린 것으로 본다. 지난 공지가 '날짜 미정'으로 계속 남지 않게 하기 위해서다
 const open=x=>x.e?x.e>=now():!x.p||x.p>=plus(now(),-30);
-const mine=()=>all().filter(x=>inMy(x)&&open(x));
+const mine=()=>all().filter(x=>inMy(x)&&!chk(x)&&open(x));
 const byDate=(a,b)=>(kd(a)||'9')<(kd(b)||'9')?-1:1;
 const rcv=x=>S.on&&(inF(x)||S.inc.includes(x.id))&&!S.off.includes(x.id);
 const setOn=v=>{S.on=v;save();draw();toast(v?'전체 알림 켜짐':'전체 알림 꺼짐')};
@@ -311,19 +313,19 @@ const seen=new Set();
 // 날짜, D-day, 전화번호, 건수만 파란 글자로 강조
 const hi=t=>t.split(/(\d+월 \d+일\([일월화수목금토]\)|D-\d+|\d{3}-\d{3,4}-\d{4}|1599-2000|\d+건)/).map((p,i)=>i%2?h('b',{className:'k'},p):p);
 function card(x){
-  const k=kd(x),n=k?diff(k,now()):null,on=rcv(x),done=S.done.includes(x.id);
+  const k=kd(x),n=k?diff(k,now()):null,on=rcv(x),done=chk(x);
   const dd=n==null?'날짜 미정':x.e<now()?'종료':n<0?'진행 중':n===0?(x.key==='start'?'오늘 시작':'오늘 마감'):'D-'+n;
   const why=x.no[S.st];
   const g=k?'https://calendar.google.com/calendar/render?action=TEMPLATE&text='+encodeURIComponent(x.t)+'&dates='+(x.s||x.e).replaceAll('-','')+'/'+plus(x.e||x.s,1).replaceAll('-',''):'';
-  const flip=(l)=>{const i=S[l].indexOf(x.id);i<0?S[l].push(x.id):S[l].splice(i,1);save();draw()};
+  const flip=()=>{const i=S.done.indexOf(x.id);i<0?S.done.push(x.id):S.done.splice(i,1);save();draw();toast(i<0?'체크함 · 마감 알림 꺼짐':'체크 취소')};
   const lk=[x.u?h('a',{href:x.u,target:'_blank',rel:'noopener'},'출처 보기'):null,g?h('a',{href:g,target:'_blank',rel:'noopener'},'구글캘린더에 추가'):null].filter(Boolean),d=k&&D(k);
-  return h('article',{className:'card'},
+  return h('article',{className:'card'+(done?' chk':'')},
     h('div',{className:'leaf'},...(d?[(d.getMonth()+1)+'월',h('b',{},String(d.getDate())),W[d.getDay()]+'요일']:['날짜',h('b',{},'?'),'미정'])),
     h('div',{},h('small',{},fs(x).join(' · ')+(x.id.startsWith('n')?' · 직접 등록':'')),
-      h('div',{className:'hd'},h('h3',{},x.t),h('span',{className:'dd'+(n!=null&&n>=0&&n<=7?' hot':n==null||n<0?' off':'')},dd)),
+      h('div',{className:'hd'},h('h3',{},x.t),h('span',{className:'dd'+(done?' off':n!=null&&n>=0&&n<=7?' hot':n==null||n<0?' off':'')},dd)),
       k?h('p',{className:'when'},(x.s&&x.s!==x.e?ko(x.s)+' ~ ':'')+ko(x.e||x.s)):null,
       h('p',{className:'sub'},why?`지원 불가: ${why}`:x.f==='학사'?'해당 여부 확인 필요':'조건 확인 필요'),
-      why?null:h('div',{className:'acts'},x.ap?h('a',{className:'lk1',href:x.ap,target:'_blank',rel:'noopener'},'한국장학재단에서 신청'):null,k?h('button',{'aria-pressed':String(on),on:()=>flipA(x)},on?'알림 켜짐':'알림 꺼짐'):null,h('button',{'aria-pressed':String(done),on:()=>flip('done')},done?'완료함':'완료 표시')),
+      why?null:h('div',{className:'acts'},x.ap?h('a',{className:'lk1',href:x.ap,target:'_blank',rel:'noopener'},'한국장학재단에서 신청'):null,k&&!done?h('button',{'aria-pressed':String(on),on:()=>flipA(x)},on?'알림 켜짐':'알림 꺼짐'):null,h('button',{'aria-pressed':String(done),on:flip},done?'✓ 체크함':'체크')),
       h('details',{open:seen.has(x.id),ontoggle:e=>seen[e.target.open?'add':'delete'](x.id)},h('summary',{},'대상과 문의처'),h('p',{},x.w),h('p',{},'문의 ',...hi(x.c||'담당 부서 확인 필요')),
         lk.length?h('div',{className:'links'},...lk):null,x.id.startsWith('n')?h('button',{on:()=>{S.add=S.add.filter(y=>y.id!==x.id);save();draw()}},'이 공지 삭제'):null)));
 }
@@ -348,7 +350,7 @@ function item(x,solo){const k=kd(x),n=k?diff(k,now()):null,why=x.no[S.st],key='c
   return h('details',{className:'it',open:seen.has(key),ontoggle:e=>seen[e.target.open?'add':'delete'](key)},
     h('summary',{},h('span',{},h('b',{},n==null?'날짜 미정':n>0?'D-'+n:n?'진행 중':'오늘'),x.t,h('small',{},why?`신청 불가: ${why}`:solo&&x.f==='학사'?'학사일정 기준':k?(x.f==='학사'?(x.s!==x.e?ko(x.s)+' ~ ':'')+ko(x.e):`${x.f} · ${ko(k)} 마감`):x.f+(x.no.대학원?' · 학부생 대상':x.no.학부?' · 대학원생 대상':'')))),
     h('div',{},h('p',{},x.w),h('p',{},'문의 ',...hi(x.c||'담당 부서 확인 필요')),h('div',{className:'pl'},!solo&&n>0&&!why?bellBtn(x):null,!solo&&x.ap&&!why?link(x.ap,'신청하기'):null,x.u?link(x.u,'원문 보기'):null)))}
-function pills(c,rb){const x=c[0],n=x&&kd(x)?diff(kd(x),now()):null,inCal=c.find(y=>kd(y)&&mine().includes(y));
+function pills(c,rb){const x=c[0],n=x&&kd(x)?diff(kd(x),now()):null,inCal=c.find(y=>kd(y)&&inMy(y)&&open(y));
   return h('div',{className:rb?'pl nw':'pl'},c.length===1&&n>0&&!x.no[S.st]?bellBtn(x):null,c.length===1&&x.ap&&!x.no[S.st]?link(x.ap,'신청하기'):null,c.length===1&&n!=null&&n<0?goWho(x):null,rb?h('button',{on:()=>{show('rnd');$('rnd').scrollTop=0}},'교외 연구 공고'):null,rb&&window.RSK?h('button',{on:()=>ask('연구비 사용 관련 문의',()=>rsSay('menu'))},'연구비 사용 관련 문의'):null,inCal?goCal(inCal):null)}
 function bubble(m){
   if(m.r==='me')return h('div',{className:'m me'},m.t);
@@ -475,10 +477,10 @@ function drawCal(){
   month=month||now().slice(0,7);const[y,m]=month.split('-').map(Number),items=all().filter(x=>inMy(x)&&kd(x));
   $('mt').textContent=`${y}년 ${m}월`;
   const c=[...W].map(w=>h('span',{},w));for(let i=0;i<new Date(y,m-1,1).getDay();i++)c.push(h('span'));
-  for(let d=1;d<=new Date(y,m,0).getDate();d++){const s=iso(new Date(y,m-1,d)),a=items.filter(x=>kd(x)===s),n=diff(s,now());
+  for(let d=1;d<=new Date(y,m,0).getDate();d++){const s=iso(new Date(y,m-1,d)),a=items.filter(x=>kd(x)===s&&!chk(x)),n=diff(s,now());
     c.push(h('button',{className:(a.length?'has':'')+(a.length&&n>=0&&n<=7?' hot':'')+(s===now()?' now':''),'aria-pressed':String(pick===s),'aria-label':`${ko(s)} ${a.length}건`,on:()=>{pick=pick===s?'':s;drawCal()}},String(d),a.length?h('i',{},a.length+'건'):null))}
   $('grid').replaceChildren(...c);
-  const l=items.filter(x=>pick?kd(x)===pick:kd(x).startsWith(month)).sort(byDate);
+  const l=items.filter(x=>pick?kd(x)===pick:kd(x).startsWith(month)).sort((a,b)=>chk(a)-chk(b)||byDate(a,b));
   $('calnote').textContent=l.length?'장학은 마감일, 학사일정은 시작일에 표시합니다.':(pick?ko(pick):`${m}월`)+'에 표시할 일정이 없습니다. 분야는 알림 설정에서 변경할 수 있습니다.';
   $('list').replaceChildren(...l.map(card));
 }

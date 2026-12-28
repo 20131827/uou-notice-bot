@@ -93,7 +93,7 @@ class PausedChat(Base):
 
 
 class NoticeMark(Base):
-    """학생이 일정에 남긴 표시 (kind는 알림 끄기 MUTE, 완료 DONE). 표시한 일정은 마감 알림을 보내지 않는다."""
+    """학생이 일정에 남긴 표시 (kind는 알림 끄기 MUTE, 체크 DONE). 표시한 일정은 마감 알림을 보내지 않는다."""
 
     __tablename__ = "NOTICE_MARKS"
     __table_args__ = (UniqueConstraint("CHAT_ID", "NOTICE_ID", "KIND"),)

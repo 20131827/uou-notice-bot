@@ -1,4 +1,5 @@
 # 새 공지와 마감 알림을 구독 학생에게 보내고 발송 기록을 남기는 모듈
+import html
 import logging
 from datetime import date, datetime, timedelta
 
@@ -30,7 +31,7 @@ BUNDLE_SIZE = 10
 # 일정마다 붙이는 버튼의 글자다. 앞은 표시하기 전, 뒤는 표시한 뒤에 보여 준다.
 MARK_LABELS = {
     "MUTE": ("🔕 알림 끄기", "🔔 알림 다시 켜기"),
-    "DONE": ("⬜ 완료 표시", "✅ 완료했어요 (누르면 취소)"),
+    "DONE": ("⬜ 체크", "✅ 체크함 (누르면 취소)"),
 }
 DETAIL_LABEL = "🔎 상세 일정 보기"
 
@@ -126,7 +127,7 @@ def detail_keyboard(notices: list[Notice]) -> list[list[InlineKeyboardButton]]:
 
 
 def mark_keyboard(notices: list[Notice], timing: str) -> InlineKeyboardMarkup | None:
-    """한 건짜리 알림에는 알림 끄기와 완료 버튼(앞으로 마감 알림이 더 갈 일정만), 상세 일정 보기를 붙인다. 여러 건을 묶은 알림에는 상세 일정 보기 하나만 붙인다."""
+    """한 건짜리 알림에는 알림 끄기와 체크 버튼(앞으로 마감 알림이 더 갈 일정만), 상세 일정 보기를 붙인다. 여러 건을 묶은 알림에는 상세 일정 보기 하나만 붙인다."""
     rows = []
     if len(notices) == 1:
         notice = notices[0]
@@ -136,18 +137,28 @@ def mark_keyboard(notices: list[Notice], timing: str) -> InlineKeyboardMarkup | 
     return InlineKeyboardMarkup(rows) if rows else None
 
 
-def format_open(notices: list[Notice], total: int, categories: list[str]) -> str:
-    """고른 분야에서 지금 접수 중인 공지를 마감이 가까운 순으로 한 메시지에 묶는다."""
-    head = f"📋 고른 분야({', '.join(categories)})에서 지금 접수 중인 공지가 {total}건 있어요."
-    if total > len(notices):
-        head += f" 날짜가 가까운 {len(notices)}건을 먼저 보여 드려요."
+def format_open(notices: list[Notice], total: int, categories: list[str], checked: list[Notice]) -> str:
+    """고른 분야에서 지금 접수 중인 공지를 마감이 가까운 순으로 한 메시지에 묶는다.
+
+    체크한 일정은 지우지 않고 맨 아래에 취소선으로 남긴다. 텔레그램은 글자색을 바꿀 수 없어서다.
+    취소선을 쓰려고 HTML로 보내므로 제목의 특수 글자를 바꿔 넣는다.
+    """
+    if notices:
+        head = f"📋 고른 분야({', '.join(categories)})에서 지금 접수 중인 공지가 {total}건 있어요."
+        if total > len(notices):
+            head += f" 날짜가 가까운 {len(notices)}건을 먼저 보여 드려요."
+    else:
+        head = f"📋 고른 분야({', '.join(categories)})의 접수 중인 공지를 모두 체크했어요."
     lines = [head]
     for number, notice in enumerate(notices, start=1):
         review = " (⚠️ 확인 필요)" if notice.needs_review else ""
-        lines += ["", f"{number}. {title_text(notice)}{review}"]
+        lines += ["", f"{number}. {html.escape(title_text(notice), quote=False)}{review}"]
         if schedule_text(notice):
             days_left = ((notice.deadline or notice.start_date) - today()).days
             lines.append(f"{schedule_text(notice)} ({f'D-{days_left}' if days_left else '오늘'})")
+    if checked:
+        lines += ["", "✅ 체크한 일정이에요. 마감 알림은 보내지 않아요."]
+        lines += [f"<s>{html.escape(title_text(notice), quote=False)}</s>" for notice in checked]
     if WEB_URL:
         lines += ["", "아래 버튼을 누르면 웹 화면에서 자세히 볼 수 있어요."]
     return "\n".join(lines)
@@ -165,24 +176,30 @@ async def send_open_notices(bot: Bot, chat_id: int) -> None:
             await bot.send_message(chat_id, "먼저 위에서 관심 분야를 골라 주세요.")
             return
         in_categories = select(NoticeCategory.notice_id).where(NoticeCategory.category.in_(categories))
-        # 이 학생이 알림을 껐거나 완료로 표시한 일정은 뺀다.
-        marked = select(NoticeMark.notice_id).where(NoticeMark.chat_id == chat_id)
+        marks = session.execute(
+            select(NoticeMark.notice_id, NoticeMark.kind).where(NoticeMark.chat_id == chat_id)
+        ).all()
+        # 이 학생이 알림을 끈 일정은 빼고, 체크한 일정은 맨 아래에 따로 보여 준다.
+        muted = {notice_id for notice_id, kind in marks if kind == "MUTE"}
+        done = {notice_id for notice_id, kind in marks if kind == "DONE"}
         notices = [
             notice
-            for notice in session.scalars(
-                select(Notice).where(Notice.id.in_(in_categories), Notice.id.not_in(marked))
-            )
-            if is_open(notice)
+            for notice in session.scalars(select(Notice).where(Notice.id.in_(in_categories)))
+            if notice.id not in muted and is_open(notice)
         ]
         if not notices:
             await bot.send_message(chat_id, "고른 분야에 지금 접수 중인 공지가 없어요. 새 공지가 올라오면 알려 드릴게요.")
             return
         # 날짜가 가까운 것부터, 날짜가 없는 공지는 맨 뒤에 최근 게시 순으로 둔다.
         notices.sort(key=lambda n: (n.deadline or n.start_date or date.max, -n.posted_at.toordinal()))
-        shown = notices[:BUNDLE_SIZE]
-        message = format_open(shown, len(notices), categories)
-        rows = detail_keyboard(shown)
-    await bot.send_message(chat_id, message, reply_markup=InlineKeyboardMarkup(rows) if rows else None)
+        todo = [notice for notice in notices if notice.id not in done]
+        checked = [notice for notice in notices if notice.id in done][:BUNDLE_SIZE]
+        shown = todo[:BUNDLE_SIZE]
+        message = format_open(shown, len(todo), categories, checked)
+        rows = detail_keyboard(shown + checked)
+    await bot.send_message(
+        chat_id, message, parse_mode="HTML", reply_markup=InlineKeyboardMarkup(rows) if rows else None
+    )
 
 
 async def send_new_notices(bot: Bot) -> None:
@@ -231,7 +248,7 @@ async def send_to_subscribers(bot: Bot, session, notices: list[Notice], timing: 
         already_sent = select(SendLog.chat_id).where(
             SendLog.notice_id == notice.id, SendLog.timing == timing
         )
-        # 이 일정의 알림을 껐거나 완료로 표시한 학생이다.
+        # 이 일정의 알림을 껐거나 체크한 학생이다.
         marked = select(NoticeMark.chat_id).where(NoticeMark.notice_id == notice.id)
         chat_ids = session.scalars(
             select(Subscription.chat_id)

@@ -47,7 +47,7 @@ OPEN_LABEL = "📋 지금 접수 중인 공지 받기"
 PAUSE_LABELS = ("🔔 전체 알림 켜짐 (누르면 꺼요)", "🔕 전체 알림 꺼짐 (누르면 켜요)")
 MARK_ANSWERS = {
     "MUTE": ("이 일정의 알림을 다시 켰어요.", "이 일정의 알림을 껐어요."),
-    "DONE": ("완료 표시를 취소했어요.", "완료로 표시했어요. 이 일정은 더 알리지 않을게요."),
+    "DONE": ("체크를 취소했어요.","체크했어요. 이 일정은 마감 알림을 보내지 않을게요."),
 }
 
 
@@ -78,7 +78,7 @@ def toggle_pause(chat_id: int) -> None:
 
 
 def toggle_mark(chat_id: int, notice_id: int, kind: str) -> bool:
-    """일정의 알림 끄기나 완료 표시를 바꾸고, 표시된 상태인지 돌려준다."""
+    """일정의 알림 끄기나 체크를 바꾸고, 표시된 상태인지 돌려준다."""
     with Session() as session:
         mark = session.scalar(
             select(NoticeMark).where(

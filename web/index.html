@@ -284,6 +284,8 @@ const STAT={학부:'학부 재학',휴학:'학부 휴학',대학원:'대학원 �
 const KEY='uou-bot-1';
 const fresh=()=>({on:true,inc:[],f:['장학','학사'],st:'',done:[],off:[],log:[],add:[],sum:'',td:null,got:{},sc:{con:null,who:0,v:{},ans:{}}});
 let S=fresh();try{S={...S,...JSON.parse(localStorage.getItem(KEY)||'{}')}}catch{}
+// 가상 공지로 만들어 둔 장학 알림은 버리고 실제 공고로 다시 만든다
+if(S.td&&!S.td.r){S.td=null;S.log=S.log.filter(x=>!x.sc)}
 const save=()=>{S.log=S.log.slice(-60);try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}};
 const D=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
 const iso=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
@@ -382,20 +384,20 @@ function brief(ex=[]){
 function moveTo(d){talked=true;sim=d;month='';pick='';const a=alerts().filter(z=>z.d===d);draw();
   for(const n of[1,7]){const b=a.filter(z=>z.n===n);if(b.length)say(`[D-${n} 알림]\n`+(n===1?'내일로 다가온':'일주일 남은')+` 일정이 ${b.length}건 있어요.`,b.map(z=>z.x.id),1)}}
 // 장학 알림: 한 말풍선에 묶고, 한 줄을 누르면 내 장학의 그 장학으로 간다
-function schMsg(ev,d,lv){if(!ev.length)return;const end=m=>how(m)==='auto'?'':m.e?` · ${ko(m.e)} 17시까지`:' · 선착순';
+function schMsg(ev,d,lv){if(!ev.length)return;const end=m=>how(m)==='auto'?'':m.e?` · ${due(m)}까지`:' · 선착순';
   S.log.push({r:'bot',al:1,lv,t:'[장학 알림]\n'+(ev.every(x=>x.t==='res')?'발표 결과가 나온':'새 소식이 있는')+` 장학이 ${ev.length}건 있어요.`,sc:ev.map(({t,m})=>({id:m.id,n:m.t,b:t==='res'?'발표':t==='new'?'새 공지':diff(m.e,d)?'D-'+diff(m.e,d):'오늘',s:t==='res'&&m.r1&&m.g==='near'?'1차 결과 입력 필요':(LB[m.g]||'신청 불가')+(t==='res'&&m.g!=='go'?'':end(m))}))});save();drawLog(1)}
 const goSch=id=>{view='';fm=null;flt.clear();seen.add('k'+id);show('sch');drawSch();$('h-'+id)?.closest('.sc').scrollIntoView({block:'start'})};
 const pushSch=d=>{if(psh())schMsg(events(P(),S.sc.con,S.sc.ans,d),d)};
 // 실제 오늘 보낼 장학 알림. 며칠 만에 열어도 놓친 것을 알리고, got에 적어 같은 알림을 두 번 보내지 않는다
-function live(t){const p=P(),c=S.sc.con,a=S.sc.ans,G=S.got,prev=S.td?.d;return NT.flatMap(n=>{if(n.post>t||n.e&&n.e<t||a.ap?.[n.id])return[];
-  const m=judge(p,c,a,n,t),hit=k=>G[n.id+k]?false:!!(G[n.id+k]=t),ann=[GR,SR,n.r1].find(d=>d&&d<=t&&diff(t,d)<=7&&m.g!=='wait'&&judge(p,c,a,n,plus(d,-1)).g==='wait');
+function live(t){const p=P(),c=S.sc.con,a=S.sc.ans,G=S.got,prev=S.td?.d;return RT.flatMap(n=>{if(n.post>t||n.e&&n.e<t||a.ap?.[n.id])return[];
+  const m=judge(p,c,a,n,t),hit=k=>G[n.id+k]?false:!!(G[n.id+k]=t),ann=[GR0,SR0,n.r1].find(d=>d&&d<=t&&diff(t,d)<=7&&m.g!=='wait'&&judge(p,c,a,n,plus(d,-1)).g==='wait');
   if(ann&&hit('res'+ann))return[{t:'res',m}];if(m.g==='x')return[];if(prev&&n.post>prev&&!n.r1&&hit('new'))return[{t:'new',m}];
   const l=n.e?diff(n.e,t):99;if(l>7||how(n)==='auto'&&m.g==='go'||m.g==='near'&&(!m.now||n.r1))return[];return hit(l<=1?'d1':'d7')?[{t:'d',m}]:[]})}
 // 챗봇을 열면 그날 알림을 말풍선으로 띄운다. 날짜 미리보기 중에는 하지 않는다
 function daily(q){const t=iso(new Date()),len=S.log.length;if(!sim){const had=S.log.filter(m=>m.lv===t),z=alerts().filter(x=>x.d===t&&!had.some(m=>m.ids?.includes(x.x.id)));
   if(S.sum!==t){S.sum=t;brief(z.map(x=>x.x.id))}
   for(const n of[7,1]){const b=z.filter(x=>x.n===n);if(b.length){talked=true;S.log.push({r:'bot',al:1,lv:t,t:`[D-${n} 알림]\n`+(n===1?'내일로 다가온':'일주일 남은')+` 일정이 ${b.length}건 있어요.`,ids:b.map(x=>x.x.id)})}}
-  if(psh()){if(S.td?.d!==t)S.td={d:t,sc:live(t).map(({t,m})=>({t,m:{id:m.id,t:m.t,g:m.g,e:m.e,r1:m.r1}}))};if(S.td.sc.length&&!had.some(m=>m.sc)){talked=true;schMsg(S.td.sc,t,t)}}save()}
+  if(psh()){if(S.td?.d!==t)S.td={d:t,r:1,sc:live(t).map(({t,m})=>({t,m:{id:m.id,t:m.t,g:m.g,e:m.e,r1:m.r1,h:m.h}}))};if(S.td.sc.length&&!had.some(m=>m.sc)){talked=true;schMsg(S.td.sc,t,t)}}save()}
   if(!q||S.log.length!==len)drawLog(1)}
 $('next').onclick=()=>{const a=alerts().map(z=>z.d).concat(psh()?Array.from({length:DAYS+1},(_,i)=>off(i)).filter(d=>events(P(),S.sc.con,S.sc.ans,d).length):[]).filter(d=>d>now()).sort();show(SW()<900?'chat':tab);a.length?(moveTo(a[0]),pushSch(a[0])):say(S.on?'예정된 알림이 더 없어요. 알림 설정에서 분야를 추가해 보세요.':'알림이 꺼져 있어요. 맨 위 "알림 OFF"를 누르면 다시 켜져요.')};
 $('back').onclick=()=>{sim='';month='';pick='';draw()};
@@ -582,9 +584,9 @@ const STU=[
 {n:'2학년 J',d:'모든 값이 기준에 딱 맞음',one:'선정',st:'재학',y:2,col:'사회대학',gpa:3.5,cr:12,cg:3.4,cc:52,pg:3.45,pcr:15,co:1,mi:100,inc:'나',home:'울산',en:750},
 {n:'3학년 K',d:'학적과 성적만 동기화',st:'재학',y:3,col:'IT융합대학',gpa:3.55,cr:15,cg:3.3,cc:88,pg:3.4,pcr:16,co:1,mi:90,inc:'다',home:null,en:null,con:{base:1,score:1}},
 {n:'2학년 L',d:'편입생, 이전 대학 성적 미등록',st:'재학',y:2,col:'자연대학',gpa:3.6,cr:15,cg:null,cc:null,co:0,mi:0,inc:'다',home:'울산',en:800}];
-const T0=iso(new Date()),off=n=>plus(T0,n),GR=T0<='2026-12-28'?'2026-12-28':off(6),SR=T0<='2027-01-20'?'2027-01-20':off(29),wk=s=>{if(s.endsWith('-01-01'))s=plus(s,1);const g=D(s).getDay();return g===6?plus(s,2):g===0?plus(s,1):s};
+const T0=iso(new Date()),off=n=>plus(T0,n),GR0='2026-12-28',SR0='2027-01-20',GR=T0<=GR0?GR0:off(6),SR=T0<=SR0?SR0:off(29),wk=s=>{if(s.endsWith('-01-01'))s=plus(s,1);const g=D(s).getDay();return g===6?plus(s,2):g===0?plus(s,1):s};
 const full=s=>{const d=D(s);return`${d.getFullYear()}. ${d.getMonth()+1}. ${d.getDate()}.(${W[d.getDay()]})`};
-// GR 정규학기 성적 발표일, SR 계절학기 성적 발표일. gb: 평점 기준(직전/누적), 없으면 공지에 안 적힌 경우
+// GR 정규학기 성적 발표일, SR 계절학기 성적 발표일. 시뮬레이션은 언제 열어도 돌아가게 날짜를 밀고, 실제 공고는 GR0·SR0 그대로 쓴다. gb: 평점 기준(직전/누적), 없으면 공지에 안 적힌 경우
 // need: y 학년, col 단과대학, gpa, cr 이수학점, inc 소득 구간 상한, co 상담, mi 마일리지, en 토익, home 거주지, fo 유학생, back 복학 예정자 포함, dup 이중수혜 금지
 const NT=[
 {id:'n1',k:'학업 우수',t:'학업우수 장학생 선발',by:'가상 학생지원팀',p:-3,e:14,need:{gpa:3.5,gb:'직전',cr:12,co:1},x:'직전 학기에 12학점 이상 이수하고 직전 학기 평점평균 3.5 이상인 학부 재학생을 선발합니다. 신청 전에 지도교수 상담을 1회 이상 마쳐야 합니다.'},
@@ -599,11 +601,39 @@ const NT=[
 {id:'n10',k:'간호 인재',t:'간호인재 장학',by:'가상 간호대학 행정실',p:9,e:13,need:{y:[2,3,4],col:'간호대학',gpa:3,gb:'누적'},x:'간호대학 2학년부터 4학년까지의 재학생 중 누적 평점평균 3.0 이상인 학생을 선발합니다.'},
 {id:'n11',k:'해오름 리더십',t:'해오름 장학재단 리더십 장학',by:'가상 해오름 장학재단',p:-14,a:-4,r:8,e:15,need:{two:1},x:'1차 서류 심사에 선정된 재학생이 2차 면접 서류를 제출합니다.'}
 ].map(n=>({...n,post:off(n.p),r1:n.r?wk(off(n.r)):'',a1:n.a?wk(off(n.a)):'',e:n.e===null?'':wk(off(n.e))}));
+// 학생이 보는 내 장학은 실제 장학 공고로 판정한다(2026-12-28 확인, data/scholarships_2027_1.json과 같은 공고). 위의 가상 공지는 직원용 시뮬레이션만 쓴다
+// post 게시일, s 접수 시작, e 마감, h 마감 시각, w 신청 방법(site 누리집, send 메일·우편, visit 방문), to 접수처, u 원문 주소
+// need.kr 대한민국 국적, need.yl 학년 조건을 지금 학년으로 풀어 쓴 글, own 학교 자료로 알 수 없어 학생이 직접 답하는 조건, note 판정 옆에 덧붙이는 말
+const UOU='https://www.ulsan.ac.kr/kor/CMS/Board/Board.do?mCode=MN113&mode=view&mgr_seq=35&board_seq=',SNU='https://cls.snu.ac.kr/%ec%9e%a5%ed%95%99/?mod=document&uid=',SKKU='https://www.skku.edu/skku/campus/skk_comm/notice06.do?mode=view&articleNo=';
+const RT=[
+{id:'s02',t:'사회·복지학전공 우수장학 (2027-1학기)',by:'사회·복지학전공 학과사무실 052-259-2811',to:'15호관 206호 학과사무실에 직접 제출',u:'https://ssw.ulsan.ac.kr/ssw/1877?action=view&no=284029',post:'2026-12-09',s:'2026-12-09',e:'2026-12-31',h:'14시',w:'visit',need:{y:[2,3,4],gpa:3.5,gb:'직전',cr:12,co:1},own:['사회·복지학전공(트랙) 소속','2027-1학기 국가장학금 신청'],x:'사회·복지학전공(트랙) 재학 2·3·4학년 중 직전학기 평점 3.5 이상, 12학점(최종학년 9학점) 이상이고 지도교수 상담 기록과 국가장학금 신청이 있는 학생. 다음 학기 등록금 고지서에서 감면.'},
+{id:'s03',t:'IT융합전공 우수장학 토익 성적표 제출 (2026-2학기)',by:'IT융합학부 사무실 052-259-2214',to:'7호관 320호 IT융합학부 사무실 방문 제출',u:'https://cicweb.ulsan.ac.kr/cicweb/1024?action=view&no=278736',post:'2026-12-07',e:'2026-12-31',h:'15시',w:'visit',need:{gpa:3.5,gb:'직전',cr:12,co:1},own:['IT융합전공·컴퓨터공학 트랙 소속'],x:'IT융합전공·컴퓨터공학 트랙 학부생 중 해당 학기 12학점 이상, 평점평균 3.5 이상, 지도교수 상담 1회 이상을 모두 채운 학생. 배점은 평균평점 35, 토익 20, 전공학점 25, 필수과목 20.'},
+{id:'s04',t:'제14회 인슐레이션코리아 드림재단 장학생 선발',by:'인슐레이션코리아 드림재단 dream@insulationkorea.co.kr',to:'메일 dream@insulationkorea.co.kr (서류를 PDF 하나로)',u:'https://www.ikdream.kr/post/2027%EB%85%84-%EC%A0%9C14%ED%9A%8C-%EC%9D%B8%EC%8A%90%EB%A0%88%EC%9D%B4%EC%85%98%EC%BD%94%EB%A6%AC%EC%95%84-%EB%93%9C%EB%A6%BC%EC%9E%AC%EB%8B%A8-%EC%9E%A5%ED%95%99%EC%83%9D-%EC%84%A0%EB%B0%9C',post:'2026-12-07',s:'2026-12-28',e:'2027-01-04',h:'15시',w:'send',need:{},x:'국내 학교에 다니는 재학생(외국인 유학생 포함) 중 성적이 우수하거나 저소득층 가정의 자녀. 휴학생과 복학 예정자는 불가. 1인 120만원, 60명. 다른 장학금과 중복 수혜 가능.'},
+{id:'s05',t:'2027년 협성장학생 선발',by:'협성문화재단 051-503-0341',to:'등기우편. 부산 동구 충장대로 160 협성마리나G7 B동 1층 북두칠성도서관 장학담당자',u:UOU+91772,post:'2026-11-27',s:'2026-12-14',e:'2027-01-04',h:'',w:'send',need:{y:[1,2],yl:'2027년 2·3학년, 지금 1·2학년',gpa:3.2,gb:'직전',cr:12},own:['부산·울산·경남 고교 졸업 또는 건설노동자 자녀'],note:'등기우편은 마감일 도착분까지예요. 다른 기관 장학금과는 함께 받을 수 없고, 국가·교내장학금은 그 금액을 빼고 지급해요.',x:'4년제 대학 신입생 또는 2027년 2~3학년으로, 부산·울산·경남 소재 고교를 졸업했거나 건설노동자 자녀인 학생. 재학생은 직전학기 12학점 이상, 평점 3.2/4.5 이상. 등록금과 학기당 생활비 50만원.'},
+{id:'s07',t:'2027년 1학기 청년창업농장학금',by:'한국농어촌희망재단 02-6958-9475',to:'한국농어촌희망재단 누리집 www.rhof.or.kr',u:UOU+91758,post:'2026-11-25',s:'2026-12-01',e:'2027-01-05',h:'17시',w:'site',need:{kr:1,y:[2,3],yl:'2027-1학기 3학년 이상, 지금 2·3학년',cr:12,dup:1},own:['직전학기 백분위 70점 이상','졸업 후 농림축산식품 분야 의무종사 가능'],note:'장학금을 받은 학기마다 6개월씩, 졸업 후 영농이나 농림축산식품 분야에서 일해야 해요.',x:'3학년 이상 학부생(만 40세 미만, 대한민국 국적). 비농업계 4년제는 3학년 1학기 진학 예정자부터 가능. 직전학기 백분위 70점 이상, 12학점 이상. 등록금 전액과 학업장려금 250만원. 다른 장학금과 중복 불가.'},
+{id:'s09',t:'2027년 DB김준기문화재단 드림리더 모집',by:'DB김준기문화재단 02-2257-6319',to:'재단 누리집 www.dbfoundation.or.kr 에서 온라인 작성',u:SNU+80451,post:'2026-12-14',s:'2026-12-14',e:'2027-01-07',h:'17시',w:'site',need:{y:[2],yl:'2027-1학기 3학년, 지금 2학년',gpa:3,gb:'누적'},own:['2027년 한 해 드림리더 활동 가능(해외 체류·인턴십 예정 없음)'],note:'2027-1학기에는 휴학할 수 없어요. 다른 장학금과 중복 불가지만 학교·한국장학재단·지자체의 활동 의무 없는 장학금은 함께 받을 수 있어요.',x:'2027-1학기 기준 4년제 학부 5·6학기(3학년), 전공 무관. 누적 평점 B0 이상. 학기당 생활비 400만원, 최대 4회. 1년 동안 봉사활동 기획과 캠프 등 드림리더 활동이 필수.'},
+{id:'s10',t:'2027년 1학기 국가장학금 1차 신청',by:'한국장학재단 1599-2000',to:"한국장학재단 누리집이나 앱의 '통합 신청'",u:'https://www.kosaf.go.kr/ko/notice.do?mode=view&seqNo=21508',post:'2026-11-20',s:'2026-11-24',e:'2027-01-07',h:'18시',w:'site',need:{kr:1,back:1},note:'서류 제출과 가구원 동의는 1월 14일 18시까지예요. 재학생은 1차 신청이 원칙이에요.',x:'학부 재학생·신입생·편입생·재입학생·복학생 등 모든 학적(대학원생 불가). 울산대는 2027-1학기부터 교내·교외 장학금을 국가장학금 신청자에게 우선 지급.'},
+{id:'s11',t:'2027년 1학기 1차 국가근로장학금 신청',by:'울산대 학생복지팀 052-259-2030',to:'한국장학재단 누리집이나 앱',u:UOU+91740,post:'2026-11-20',s:'2026-11-24',e:'2027-01-07',h:'18시',w:'site',need:{kr:1,gpa:2,gb:'직전',inc:'라'},note:'공고의 직전학기 70점/100점(C0) 이상을 평점 2.0으로 비교했어요. 서류 제출과 가구원 동의는 1월 14일 18시까지예요.',x:"대한민국 국적의 국내 대학 재학생, 학자금 지원구간 '라' 이하, 직전학기 70점/100점(C0) 이상. 실제 일한 시간만큼 지급."},
+{id:'s12',t:'2027년도 에몬스 장학생(19기) 선발',by:'에몬스장학회 scholarship@emons.co.kr',to:'www.emons.co.kr (PC에서만)',u:UOU+91750,post:'2026-11-24',s:'2026-12-14',e:'2027-01-08',h:'17시',w:'site',need:{kr:1,y:[1,2,3],yl:'2027-1학기 재학 예정, 지금 1·2·3학년',gpa:3.5,gb:'직전'},note:'학과장이나 지도교수의 추천서가 필요해요. 교수가 직접 작성하니 미리 부탁하세요. 평점 대신 직전학기 백분위 87점 이상도 인정해요.',x:'대한민국 국적 학부생. 한 학기 이상 마쳤고 2027-1학기 재학 예정(2027년 2월 졸업예정자, 2027년 신입생, 대학원생 제외). 직전학기 백분위 87점 이상 또는 평점 3.5/4.5 이상. 생활비 500만원, 20명.'},
+{id:'s13',t:'2027 봉앤설 선순환장학금 엘리멘탈 트랙',by:'봉앤설 scholar@bongnsul.com',to:'메일 scholar@bongnsul.com',u:'https://www.bongnsul.com/program-01.%EB%B4%89%EC%95%A4%EC%84%A4%EC%84%A0%EC%88%9C%ED%99%98%EC%9E%A5%ED%95%99%EA%B8%88-%EC%97%98%EB%A6%AC%EB%A9%98%ED%83%88%ED%8A%B8%EB%9E%99',post:'2026-12-19',e:'2027-01-08',h:'23시 59분',w:'send',need:{gpa:3,gb:'누적'},own:['이주배경(다문화·외국인·동포·난민 가정 등)','TOPIK 5급 이상 또는 그에 준하는 한국어 실력'],note:'공고는 매 학기 평점 B0(3.0) 이상을 봐요. 여기서는 누적 평점으로 먼저 비교했어요.',x:'이주배경(다문화·외국인·동포·난민 가정 등) 대학생·대학원생으로 2027년에 재학 중인 학생. TOPIK 5급 이상, 매 학기 평점 B0(3.0) 이상. 2개 학기 동안 등록금과 성장지원금 200만원.'},
+{id:'s14',t:'2027년 이한열장학생 선발',by:'이한열기념사업회 02-325-7216',to:'이한열기념사업회 누리집 장학금신청 게시판의 구글 설문',u:SKKU+143104,post:'2026-12-24',s:'2026-12-28',e:'2027-01-10',h:'자정',w:'site',need:{back:1},x:'4년제 대학 재학생. 2027-1학기 입학생과 복학예정자도 가능. 이한열 열사의 정신을 이어 활동하는 사람, 민주화에 기여한 사람의 가족, 어려운 여건에서 공부를 이어가려는 사람. 150만원, 6명. 다른 장학금과 중복 수혜 가능.'},
+{id:'s17',t:'제31회 부산진구장학회 일반장학생 선발',by:'(재)부산진구장학회 051-802-6469',to:'부산진구청 14층 장학회 사무국 방문 접수(대리 가능)',u:UOU+91928,post:'2026-12-18',s:'2027-01-06',e:'2027-01-15',h:'',w:'visit',need:{y:[1,2,3],yl:'2026학년도 1·2·3학년',gpa:3.5,gb:'직전'},own:['보호자가 부산진구에 3년 이상 계속 거주'],note:'공고는 2026학년도 평균 평점을 봐요. 여기서는 직전 학기 평점으로 먼저 비교했어요. 다른 지자체·민간단체의 생활비 장학금을 받거나 2027년에 졸업·휴학 예정이면 신청할 수 없어요.',x:'보호자가 공고일(2026-12-18) 기준 부산진구에 3년 이상 계속 거주한 가정의 자녀. 2026학년도 기준 1·2·3학년 대학생, 해당 학년 평균 3.5/4.5 이상. 생활보조비 350만원이라 국가장학금과 함께 받을 수 있음.'},
+{id:'s18',t:'2027년 우양재단 나래·다솜 장학생 선발',by:'우양재단 02-333-1287',to:'우양재단 누리집 모집공고의 온라인 접수',u:SKKU+143103,post:'2026-12-24',e:'2027-01-15',h:'',w:'site',need:{y:[2],yl:'2027-1학기 3학년 1학기 진학, 지금 2학년',gpa:2.5,gb:'직전',cr:12,inc:'가'},own:['북한이탈주민 또는 자립준비청년(보호연장 포함)'],x:"나래는 북한이탈주민, 다솜은 자립준비청년 또는 보호연장 중인 청년. 2027-1학기에 3학년 1학기로 진학하는 4년제 재학생. 직전학기 12학점 이상, 평점 2.5/4.5 이상, 학자금 지원구간 '가' 구간 이하. 학기당 150만원, 최대 4회."},
+{id:'s19',t:'2027년도 상반기 위드다문화 장학생 선발',by:'위드다문화 02-6052-1428',to:'메일 supervision@damunwha.or.kr',u:SNU+80445,post:'2026-12-14',s:'2026-12-14',e:'2027-01-15',h:'',w:'send',need:{},own:['다문화가족지원법상 다문화가족','백분위 환산 평균 80점 이상'],note:'학기당 48시간 봉사활동이 의무예요. 봉사기관이 수도권 중심이라 울산에서 할 수 있는 곳이 있는지 먼저 문의하세요.',x:'다문화가족지원법상 다문화가족인 재학생(석사과정까지). 백분위 환산 평균 80점 이상. 학기당 100만원(등록금 한도 안에서).'},
+{id:'s20',t:'혜안재단 제2기 미래장학생(Ⅱ) 선발',by:'혜안재단 누리집의 문의하기',to:'메일 hyeanfd@hyeanfd.org (모든 서류를 PDF로)',u:'https://hyeanfd.org/board/board_view?code=notice&no=30',post:'2026-12-14',s:'2026-12-14',e:'2027-01-20',h:'자정',w:'send',need:{y:[1,2],yl:'2027년 2·3학년, 지금 1·2학년',gpa:4,gb:'직전',cr:12},own:['이공계 전공(의대·약대 등 보건의료계열 제외)'],note:'공고는 직전 2개 학기 평균 평점 4.0 이상을 봐요. 여기서는 직전 학기 평점으로 먼저 비교했어요. 지도교수 추천서가 필요하고, 2027-1학기에 교환학생이나 휴학 예정이면 지원할 수 없어요.',x:'2027년 기준 이공계 전공 2~3학년(보건의료계열 제외). 직전학기 12학점 이상, 직전 2개 학기 평균 4.0/4.5 이상, 지도교수 추천. 생활비 400만원.'},
+{id:'s21',t:'용운장학재단 제40기 장학생 선발',by:'용운장학재단 02-499-0091',to:'yongwoon.co.kr 의 장학지원사업 → 장학생 신청',u:SNU+80442,post:'2026-12-21',s:'2026-12-21',e:'2027-01-22',h:'15시',w:'site',need:{y:[1],yl:'2027-1학기 2학년 1학기 등록, 지금 1학년',gpa:3.5,gb:'누적'},note:'1학년 두 학기 평균 평점을 누적 평점으로 비교했어요. 다른 재단·기업·지자체 장학금과는 함께 받을 수 없고, 국가장학금과 교내 성적우수·근로장학금은 돼요.',x:'2027-1학기에 2학년 1학기로 등록하는 4년제 학부생. 1학년 두 학기 평균 3.5/4.5 이상이고 경제적 지원이 필요한 학생. 학기당 생활비 400만원, 최대 6학기. 휴학예정자는 불가.'},
+{id:'s23',t:'더라이트핸즈 핸쏘꿈 8기 장학생 선발',by:'더라이트핸즈 02-866-0126',to:'메일 scholar@therighthands.or.kr 또는 등기우편(둘 중 하나만)',u:SNU+80443,post:'2026-12-15',s:'2027-01-18',e:'2027-02-05',h:'14시',w:'send',need:{kr:1,y:[1,2],yl:'2027-1학기 2·3학년, 지금 1·2학년'},note:'소속 학과 전공교수가 추천서를 마감 전까지 재단 메일로 직접 보내야 해요.',x:'대한민국 국적 4년제 2~3학년 재학생으로 2학기 이상 마쳤고 2027년 3월 기준 3학기 이상 남은 학생(1학년, 마지막 학기, 대학원생 불가). 등록금 학기당 최대 500만원 또는 월 50만원. 다른 장학금과 중복 가능.'},
+{id:'s24',t:'엔젤루트 2027년 일본 어학연수 학비지원 장학생',by:'엔젤루트 1661-0534',to:'엔젤루트 누리집 www.angelroute.org',u:UOU+91857,post:'2026-12-08',s:'2026-12-01',e:'2027-02-26',h:'',w:'site',need:{back:1},own:['2027년 일본 어학연수 희망'],note:'장기(6개월 이상) 지원은 일본어 학습 150시간 이상이나 JLPT N5~N2가 필요해요.',x:'일본 어학연수를 원하는 대학 재학생·휴학생·졸업예정자·졸업생(전공 무관). 단기(3개월) 최대 100,000엔, 장기 210,000~300,000엔. 2027년 4월, 7월 학기.'}
+].map(n=>({r1:'',a1:'',...n}));
+const SRC='실제 장학 공고(2026-12-28 확인) 기준이에요. 신청 전에 원문을 꼭 확인하세요.';
 // 학교에서 주소를 받으면 여기에 넣는다. 비어 있으면 안내 창만 뜬다. 공지별 주소는 HOW의 두 번째 값
 const UWINS_URL='';
 const HOW={n1:['auto'],n2:['uwins'],n3:['uwins'],n4:['uwins'],n5:['site',''],n6:['uwins'],n7:['uwins'],n8:['visit'],n9:['uwins'],n10:['visit'],n11:['site','']};
+for(const n of RT)HOW[n.id]=[n.w,n.u];
 const how=m=>HOW[m.id][0],applyUrl=m=>how(m)==='uwins'?UWINS_URL:HOW[m.id][1]||'';
-const body=n=>`${n.t} 안내\n\n1. 대상: ${n.x}\n2. 신청 기간: ${n.r1?`1차 서류 ${full(n.post)} ~ ${full(n.a1)}, 1차 선정자 발표 ${full(n.r1)}, 2차 면접 서류 ${full(n.e)} 17:00까지`:n.e?`${full(n.post)} ~ ${full(n.e)} 17:00까지`:`${full(n.post)}부터 예산 소진 시까지`}\n3. 신청 방법: ${{uwins:'UWINS에서 신청서 제출',site:'재단 누리집에서 신청서 제출',visit:n.by+' 방문 접수',auto:'별도 신청 없음. 조건을 채운 학생 중에서 선발'}[how(n)]}\n4. 문의: ${n.by}`;
+// 마감 날짜와 시각. 가상 공지는 모두 17시, 실제 공고는 공고에 적힌 시각(없으면 날짜만)
+const due=m=>ko(m.e)+(m.h===''?'':' '+(m.h||'17시'));
+const body=n=>n.u?`${n.t}\n\n1. 대상: ${n.x}\n2. 신청 기간: ${n.s?full(n.s)+' ~ ':''}${full(n.e)}${n.h?' '+n.h:''}까지\n3. 신청 방법: ${n.to}\n4. 문의: ${n.by}\n\n원문 공고와 첨부를 다시 정리한 내용이에요(확인일 2026-12-28). 신청 전에 원문을 꼭 확인하세요.`:`${n.t} 안내\n\n1. 대상: ${n.x}\n2. 신청 기간: ${n.r1?`1차 서류 ${full(n.post)} ~ ${full(n.a1)}, 1차 선정자 발표 ${full(n.r1)}, 2차 면접 서류 ${full(n.e)} 17:00까지`:n.e?`${full(n.post)} ~ ${full(n.e)} 17:00까지`:`${full(n.post)}부터 예산 소진 시까지`}\n3. 신청 방법: ${{uwins:'UWINS에서 신청서 제출',site:'재단 누리집에서 신청서 제출',visit:n.by+' 방문 접수',auto:'별도 신청 없음. 조건을 채운 학생 중에서 선발'}[how(n)]}\n4. 문의: ${n.by}`;
 const ALL={base:1,score:1,act:1,inc:1,apply:1,push:1};
 const CON=[['base','학적','지금 상태, 학년, 단과대학'],['score','성적','직전 학기 평점, 이수학점, 누적 평점'],['act','활동 이력','지도교수 상담, 비교과 마일리지, 어학 점수'],['inc','소득 구간','국가장학금 신청으로 학교가 받은 구간이 있을 때만'],['apply','장학 수혜 이력','이중수혜 여부 확인']];
 // 동기화하지 않은 정보와 입력하지 않은 값은 null. null이면 충족도 미충족도 아닌 '정보 필요'로 판정한다
@@ -617,7 +647,7 @@ const INC='가나다라마';
 // 학생 한 명과 공지 하나를 비교한다. 결과 g: go 신청해 볼 만함, near 조금만 더, x 신청 불가
 const pol={b:true,n:true,c:0,s:true};
 // 평점·이수학점: 마감 전에 새 성적이 나오지 않으면 바뀔 수 없으므로 부족하면 바로 '신청 불가'
-function grade(p,nt,day){if(p.self&&p.at<GR&&day>=GR&&p.st!=='휴학')p={...p,gpa:null,cr:null,cg:null,old:1};const n=nt.need,out=[],mix=(a,x,b,y)=>(a*x+b*y)/(x+y),r2=v=>Math.round(v*100)/100,wait=p.st!=='휴학'&&day<GR,ws=pol.s?p.ws:null,after=ws&&day>=SR,soon=ws&&!after&&(!nt.e||nt.e>=SR);
+function grade(p,nt,day){const g0=nt.u?GR0:GR,s0=nt.u?SR0:SR;if(p.self&&p.at<g0&&day>=g0&&p.st!=='휴학')p={...p,gpa:null,cr:null,cg:null,old:1};const n=nt.need,out=[],mix=(a,x,b,y)=>(a*x+b*y)/(x+y),r2=v=>Math.round(v*100)/100,wait=p.st!=='휴학'&&day<g0,ws=pol.s?p.ws:null,after=ws&&day>=s0,soon=ws&&!after&&(!nt.e||nt.e>=s0);
  // 발표 전에는 현재 성적으로 먼저 비교해 보여 주고, 발표 뒤 바뀔 수 있음을 함께 적는다
  const W=(w,raw,min,u,cu)=>{const cur=raw==null?null:raw,f=v=>u==='점'?v.toFixed(2):v;const nm=u==='점'?(cu?'누적 평점 ':'평점 '):'';return cur==null?{s:'wait',w,cur:null,short:'현재 성적 없음',v:'현재 성적 없음'}:cur>=min?{s:'wait',w,cur:true,short:`현재 ${nm}${f(cur)}${u}으로 충족`,v:`현재 ${f(cur)}${u}, 충족`}:{s:'wait',w,cur:false,short:`현재 ${nm}${f(cur)}${u}, ${f(r2(min-cur))}${u} 부족`,v:`현재 ${f(cur)}${u}, ${f(r2(min-cur))}${u} 부족`}};
  if(n.cr){const l=`직전 학기 ${n.cr}학점 이상`,v=p.cr==null?null:p.cr+(after?ws.cr:0);
@@ -633,7 +663,8 @@ function judge(p,con,ans,nt,day){const n=nt.need,c=[],yes=(l,ok,v)=>c.push({l,s:
  const u=(k,l,ok,v)=>p[k]===null?ask(l,p.self?'미입력':'동기화 안 함'):yes(l,ok,v);
  u('st',n.back?'학부 재학생 또는 복학 예정자':'학부 재학생',p.st==='재학'||n.back&&p.st==='휴학',SL[p.st]);
  if(n.fo)u('fo','외국인 유학생',!!p.fo,p.fo?'해당':'해당 없음');
- if(n.y)u('y',n.y.join('·')+'학년',n.y.includes(p.y),p.y+'학년');
+ if(n.kr)u('fo','대한민국 국적',!p.fo,p.fo?'외국인 유학생':'해당');
+ if(n.y)u('y',n.yl||n.y.join('·')+'학년',n.y.includes(p.y),p.y+'학년');
  if(n.col)u('col',n.col,p.col===n.col,p.col);
  c.push(...grade(p,nt,day));
  if(n.inc){const l=`소득 ${n.inc} 구간 이하`,iv=ans.inc||(con.inc?p.inc:null);p.fo?yes(l,false,'국내 지원구간 대상 아님'):!iv||iv==='모름'?c.push({l,s:'ask',q:'inc',todo:'내 소득 구간 고르기',v:iv==='모름'?'한국장학재단 누리집에서 내 구간 확인 가능':'미확인'}):yes(l,INC.indexOf(iv)<=INC.indexOf(n.inc),iv+' 구간'+(ans.inc&&!p.self?', 직접 고름':''))}
@@ -646,15 +677,17 @@ function judge(p,con,ans,nt,day){const n=nt.need,c=[],yes=(l,ok,v)=>c.push({l,s:
   else{yes('1차 서류 신청',true,'신청함, 직접 입력');c.push(q?{l:'1차 선정',s:q==='선정'?'ok':'no',v:q+', 직접 입력'}:day<nt.r1?{l:'1차 선정자 발표',s:'wait',w:'f',v:ko(nt.r1)}:{l:'1차 결과',s:'ask',q:'res',todo:'1차 결과 입력',v:'미확인'})}}
  if(n.home){const v='home'in ans?ans.home:p.home;v==null?c.push({l:`보호자가 ${n.home}에 3년 이상 거주`,s:'ask',v:'학교에 없는 정보',q:'home'}):yes(`보호자가 ${n.home}에 3년 이상 거주`,v===n.home,v)}
  if(n.dup)!(con.apply||p.ov&&'full'in p.ov)||p.full===null?ask('등록금 전액 지원과 겹치지 않음',p.self?'미입력':'동기화 안 함'):yes('등록금 전액 지원과 겹치지 않음',!p.full,p.full?'이미 전액 지원 중':'겹치지 않음');
+ // 학교 자료로 알 수 없는 조건은 학생이 예, 아니요로 답한다
+ (nt.own||[]).forEach((l,i)=>{const q=`o_${nt.id}_${i}`,a=ans[q];c.push(a?{l,s:a==='예'?'ok':'no',v:(a==='예'?'해당':'해당 없음')+', 직접 확인',q,own:1}:{l,s:'ask',q,v:'본인 확인 필요'})});
  if(p.ov)for(const q of c){const k=q.l.startsWith('지도교수')?['co']:q.l.startsWith('비교과')?['mi']:q.l.startsWith('토익')?['en']:q.l.includes('학점 이상')?[q.s==='wait'?'pcr':'cr']:q.l.includes('평점')?[q.l.startsWith('누적')?'cg':q.s==='wait'?'pg':'gpa']:q.l.endsWith('학년')?['y']:q.l.startsWith('등록금')?['full']:q.l.startsWith('학부 재학생')?['st']:[];if(k.some(x=>x in p.ov))q.v+=', 직접 입력'}
  const ok=c.filter(q=>q.s==='ok').length,left=c.length-ok,bad=c.filter(q=>q.s==='no'||q.s==='late');
  return{...nt,c,ok,left,goal:bad.length&&bad.every(q=>q.goal)?bad.map(q=>q.goal).join(', '):'',nb:n.gpa&&!n.gb,wk:c.find(q=>q.s==='wait')?.w,cur:(w=>w.some(q=>q.cur===false)?false:w.length&&w.every(q=>q.cur)?true:null)(c.filter(q=>q.s==='wait')),g:bad.length||c.filter(q=>q.s==='gap'||q.s==='fix').length>2?'x':c.some(q=>q.s==='wait')?'wait':left?'near':'go',now:!c.some(q=>q.s==='gap')}}
 const go=m=>how(m)==='auto'?'별도 신청 없음':m.r1?`${ko(m.e)} 17시까지 2차 면접 서류 제출하기`:(m.e?`${ko(m.e)} 17시까지 `:'예산이 끝나기 전에 ')+{uwins:'UWINS에서 신청하기',site:'재단 누리집에서 신청하기',visit:'방문해서 신청하기'}[how(m)];
-const matches=()=>NT.filter(n=>n.post<=now()).map(n=>{const m=judge(P(),CN(),S.sc.ans,n,now());if(n.e&&n.e<now())m.g='x';else if(!S.sc.con)m.g='all';if(S.sc.ans.ap?.[n.id])m.g='done';return m});
+const matches=()=>RT.filter(n=>n.post<=now()).map(n=>{const m=judge(P(),CN(),S.sc.ans,n,now());if(n.e&&n.e<now())m.g='x';else if(!S.sc.con)m.g='all';if(S.sc.ans.ap?.[n.id])m.g='done';return m});
 // 그날 보낼 알림: new 새 공지, d7, d1. 성적처럼 이번에 못 채우는 조건이 남으면 마감 알림은 보내지 않는다
-function events(p,con,ans,day,near=true){return NT.flatMap(n=>{if(n.post>day||n.e&&n.e<day||ans.ap?.[n.id])return[];const m=judge(p,con,ans,n,day),first=n.post<T0?T0:n.post;
+function events(p,con,ans,day,near=true){return(ans.sim?NT:RT).flatMap(n=>{if(n.post>day||n.e&&n.e<day||ans.ap?.[n.id])return[];const m=judge(p,con,ans,n,day),first=n.post<T0?T0:n.post;
  let t=day===first?'new':n.e&&day===plus(n.e,-7)?'d7':n.e&&day===plus(n.e,-1)?'d1':'';
- if(day>first&&(day===GR||day===SR||day===n.r1)&&m.g!=='wait'&&judge(p,con,ans,n,plus(day,-1)).g==='wait')return[{t:'res',m}];
+ if(day>first&&(day===(n.u?GR0:GR)||day===(n.u?SR0:SR)||day===n.r1)&&m.g!=='wait'&&judge(p,con,ans,n,plus(day,-1)).g==='wait')return[{t:'res',m}];
  if(n.r1&&(t==='new'||m.g==='near')||how(n)==='auto'&&m.g==='go'&&t!=='new')return[];
  return t&&(m.g==='go'||m.g==='wait'||near&&m.g==='near'&&(t==='new'||m.now))?[{t,m}]:[]})}
 const IC={wait:'M12 7v5.500l3.500 2M12 3.500a8.500 8.500 0 1 0 0 17 8.500 8.500 0 0 0 0-17',late:'M7 7l10 10M17 7L7 17',ok:'M5 12.500l4.500 4.500L19 7.500',gap:'M12 5v14M6 11l6-6 6 6',fix:'M12 5v14M5 12h14',ask:'M9 9a3 3 0 1 1 4 2.800c-.7.4-1 .9-1 1.900M12 18v.1',no:'M7 7l10 10M17 7L7 17'};
@@ -668,7 +701,8 @@ const ASK={home:['보호자 울산 3년 이상 거주',[['예','울산'],['아�
 // 발표 대기은 발표가 빠른 순, 나머지는 마감이 빠른 순
 const order=(m,k)=>k==='x'?m.filter(x=>x.g==='x').sort((a,b)=>(b.goal?1:0)-(a.goal?1:0)):k==='go'||k==='done'?m.filter(x=>x.g===k).sort(byE):groups(m,k).flatMap(g=>g.l);
 // 카드 하나 = 장학 하나. 접힌 상태에는 번호, 이름, 상태, 할 일만 보인다
-const ANN={g:['2학기 성적',()=>GR],s:['계절학기 성적',()=>SR],f:['1차 선정자',m=>m.r1]},annD=m=>ko(ANN[m.wk][1](m));
+for(const n of RT)(n.own||[]).forEach((l,i)=>ASK[`o_${n.id}_${i}`]=[l,[['예','예'],['아니요','아니요']]]);
+const ANN={g:['2학기 성적',m=>m.u?GR0:GR],s:['계절학기 성적',m=>m.u?SR0:SR],f:['1차 선정자',m=>m.r1]},annD=m=>ko(ANN[m.wk][1](m));
 const tags=m=>{const o=[];
  if(m.g==='go'&&(m.r1||how(m)==='auto'))o.push(['ok',m.r1?'1차 선정':'조건 충족']);
  if(m.g==='wait'){if(m.cur!=null)o.push(m.cur?['ok','성적 충족']:['lk','성적 부족']);if(m.cur==null)o.push(['dt','결과 대기'])}
@@ -684,7 +718,7 @@ const yn=v=>v===null?'':v?'1':'0';
 function put(ch,pre){const A=S.sc.ans,V=S.sc.v;for(const[f,v]of ch){if(f.at){if(v==='')delete A[f.k];else A[f.k]=v}else if(v==='')delete V[f.k];else V[f.k]=f.num||['y','full','fo'].includes(f.k)?+v:v}
  // 직접 입력에는 '이번 학기'와 '지난 학기' 성적 구분이 없어 같은 값을 쓴다
  if(self()){for(const[a,b]of[['pg','gpa'],['pcr','cr']]){const s=pre?a:b,t=pre?b:a;if(s in V)V[t]=V[s];else delete V[t]}S.sc.at=now()}}
-function edit(m){$('toast').hidden=true;const n=m.need,p=P(),A=S.sc.ans,box=$('sheet'),pre=p.st!=='휴학'&&now()<GR,F=[],
+function edit(m){$('toast').hidden=true;const n=m.need,p=P(),A=S.sc.ans,box=$('sheet'),pre=p.st!=='휴학'&&now()<GR0,F=[],
  num=(k,l,st,mx)=>F.push({k,l,num:1,st,mx,v:p[k]}),sel=(k,l,o,v,at)=>F.push({k,l,o,v:v??'',at});
  if(n.two){sel('two','1차 서류 신청',[['','선택'],['신청함','신청함'],['신청 안 함','신청 안 함']],A.two??(p.one?'신청함':''),1);sel('res','1차 결과',[['','발표 전 / 모름'],['선정','선정'],['미선정','미선정']],A.res,1)}
  if(n.cr)num(pre?'pcr':'cr','직전 학기 이수학점',1,24);if(n.gpa)n.gb==='누적'?num('cg','누적 평점',.01,4.5):num(pre?'pg':'gpa','직전 학기 평점',.01,4.5);
@@ -703,24 +737,24 @@ function edit(m){$('toast').hidden=true;const n=m.need,p=P(),A=S.sc.ans,box=$('s
   h('p',{className:'sub',style:'margin:0 0 12px'},'다른 장학에도 함께 반영됩니다. 신청할 때 증빙 서류가 필요할 수 있습니다.'),
   h('div',{className:'eb'},own?h('button',{type:'button',on:()=>{close();upd(m,()=>{for(const f of F)delete(f.at?A:S.sc.v)[f.k]})}},'되돌리기'):null,h('button',{className:'main'},'저장'))));
  box.hidden=false;box.onclick=e=>{if(e.target===box)close()};box.querySelector('.cl').focus()}
-function foot(m,op){if(m.g!=='go'&&!op)return[];const w=how(m),on=m.post<=now()&&(!m.e||m.e>=now()),can=on&&w!=='auto'&&(m.g==='go'||!m.r1&&['near','wait','all'].includes(m.g)),b=seen.has('m'+m.id);
- const t=w==='visit'?'접수 방법 보기':m.g!=='go'&&m.g!=='all'?'먼저 신청해 두기':m.r1?'2차 서류 내기':w==='uwins'?'UWINS에서 신청하기':'재단에서 신청하기';
- return[h('div',{className:'ft'},can?h('button',{className:'ap'+(m.g==='go'?' main':''),id:'a-'+m.id,on:()=>sheet(m)},t,w==='visit'?'':icon('M8 16 16 8M9.500 8H16v6.500')):null,
+function foot(m,op){if(m.g!=='go'&&!op)return[];const w=how(m),on=(m.s||m.post)<=now()&&(!m.e||m.e>=now()),can=on&&w!=='auto'&&(m.g==='go'||!m.r1&&['near','wait','all'].includes(m.g)),b=seen.has('m'+m.id);
+ const t=w==='visit'||w==='send'?'접수 방법 보기':m.g!=='go'&&m.g!=='all'?'먼저 신청해 두기':m.r1?'2차 서류 내기':w==='uwins'?'UWINS에서 신청하기':'재단에서 신청하기';
+ return[h('div',{className:'ft'},can?h('button',{className:'ap'+(m.g==='go'?' main':''),id:'a-'+m.id,on:()=>sheet(m)},t,w==='visit'||w==='send'?'':icon('M8 16 16 8M9.500 8H16v6.500')):null,
   m.g==='done'?h('button',{on:()=>{delete S.sc.ans.ap[m.id];save();draw()}},'완료 취소'):null,
-  h('button',{className:'og','aria-expanded':String(b),on:()=>{seen[b?'delete':'add']('m'+m.id);drawSch()}},b?'원문 닫기':'원문 보기'),op&&m.g!=='done'&&m.g!=='all'?h('button',{className:'og',id:'i-'+m.id,on:()=>edit(m)},'정보 수정'):null),b?h('div',{className:'body'},body(m)):null]}
+  h('button',{className:'og','aria-expanded':String(b),on:()=>{seen[b?'delete':'add']('m'+m.id);drawSch()}},b?'원문 닫기':'원문 보기'),op&&m.g!=='done'&&m.g!=='all'?h('button',{className:'og',id:'i-'+m.id,on:()=>edit(m)},'정보 수정'):null),b?h('div',{className:'body'},body(m),m.u?h('a',{href:m.u,target:'_blank',rel:'noopener',style:'display:block;margin-top:10px'},'공고 원문 열기'):null):null]}
 function sheet(m){const w=how(m),u=applyUrl(m),box=$('sheet'),back=document.activeElement?.id,close=()=>{box.hidden=true;box.replaceChildren();if(back)$(back)?.focus()};
- const row=(a,b)=>h('div',{},h('dt',{},a),h('dd',{},b)),T={uwins:'UWINS 신청',site:'재단 누리집 신청',visit:'방문 신청'}[w];
+ const row=(a,b)=>h('div',{},h('dt',{},a),h('dd',{},b)),T={uwins:'UWINS 신청',site:'재단 누리집 신청',visit:'방문 신청',send:'서류 보내기'}[w];
  const done=()=>{S.sc.ans.ap={...S.sc.ans.ap,[m.id]:true};save();close();draw()};
  box.replaceChildren(h('div',{className:'sheet',role:'dialog','aria-modal':'true','aria-labelledby':'sht',onkeydown:e=>{if(e.key==='Escape')close()}},
   h('div',{className:'hd'},h('h2',{id:'sht'},T),h('button',{className:'cl','aria-label':'닫기',on:close},icon('M6 6l12 12M18 6 6 18'))),
-  h('dl',{},row('장학',m.t),row('신청 기한',m.e?ko(m.e)+' 17시':'예산이 끝날 때까지'),w==='uwins'?row('메뉴','장학·등록 → 장학신청'):row(w==='visit'?'접수처':'문의',m.by)),
-  w==='visit'?null:u?h('a',{className:'golink',href:u,target:'_blank',rel:'noopener'},'신청 페이지 열기'):h('p',{className:'wait1'},'신청 주소 연결 예정'),
+  h('dl',{},row('장학',m.t),row('신청 기한',m.e?due(m):'예산이 끝날 때까지'),w==='uwins'?row('메뉴','장학·등록 → 장학신청'):m.to?row('접수처',m.to):null,w==='uwins'?null:row(w==='visit'&&!m.to?'접수처':'문의',m.by)),
+  u?h('a',{className:'golink',href:u,target:'_blank',rel:'noopener'},m.u?'공고 원문 열기':'신청 페이지 열기'):w==='visit'?null:h('p',{className:'wait1'},'신청 주소 연결 예정'),
   h('div',{className:'ask2'},h('b',{},'신청 여부'),h('div',{},h('button',{className:'main',on:done},'신청 완료'),h('button',{on:close},'나중에')))));
  box.hidden=false;box.onclick=e=>{if(e.target===box)close()};box.querySelector('.cl').focus()}
 // 할 일. 모르는 정보가 많으면 하나하나 나열하지 않고 개수로 줄인다
 const todo=m=>{const r=m.c.filter(c=>c.s!=='ok'&&c.s!=='wait'),a=r.filter(c=>c.s==='ask');return a.length>2?[...r.filter(c=>c.s!=='ask').map(c=>c.todo),`정보 ${a.length}개 입력`]:r.map(c=>c.todo||c.l+' 확인')};
 function mcard(m,i){const ended=m.e&&m.e<now(),id='k'+m.id,op=seen.has(id),bad=m.c.find(c=>c.s==='no'||c.s==='late'),
-  next=m.g==='done'?'':m.g==='all'&&m.r1?`2차 서류 ${ko(m.e)} 17시까지, 1차 선정자만`:m.g==='go'||m.g==='all'?(how(m)==='auto'?'별도 신청 없음':m.e?ko(m.e)+' 17시까지 신청':'예산 소진 시까지 신청'):m.g==='x'?(ended?'접수 종료':m.goal?'목표: '+m.goal:bad?(bad.s==='no'?`${bad.l} 조건 불일치 (${bad.v})`:`${bad.l} · ${bad.v}`):''):todo(m).join(', ');
+  next=m.g==='done'?'':m.g==='all'&&m.r1?`2차 서류 ${due(m)}까지, 1차 선정자만`:m.g==='go'||m.g==='all'?(how(m)==='auto'?'별도 신청 없음':m.s>now()?`${ko(m.s)}부터 접수, ${due(m)}까지`:m.e?due(m)+'까지 신청':'예산 소진 시까지 신청'):m.g==='x'?(ended?'접수 종료':m.goal?'목표: '+m.goal:bad?(bad.s==='no'?`${bad.l} 조건 불일치 (${bad.v})`:`${bad.l} · ${bad.v}`):''):todo(m).join(', ');
  return h('article',{'aria-label':m.t,className:'sc '+m.g+(op?' open':'')},
   h('button',{className:'sh',id:'h-'+m.id,'aria-expanded':String(op),on:()=>{seen[op?'delete':'add'](id);drawSch();$('h-'+m.id)?.focus()}},
    h('span',{className:'bn'},String(i+1)),
@@ -729,14 +763,15 @@ function mcard(m,i){const ended=m.e&&m.e<now(),id='k'+m.id,op=seen.has(id),bad=m
   op&&!S.sc.con?h('div',{className:'sd'},h('ul',{},...m.c.map(c=>h('li',{},h('span',{},'·'),h('span',{},c.l))))):op?h('div',{className:'sd'},
   h('div',{className:'bar','aria-hidden':'true'},...sorted(m).map(c=>h('i',{className:c.s}))),sumup(m),
   h('ul',{},...sorted(m).map(cond)),
-  ...(m.g==='x'?[]:m.c.filter(c=>c.q)).map(c=>h('div',{className:'todo'},ASK[c.q][0],h('div',{className:'yn'},...ASK[c.q][1].map(([t,v])=>h('button',{'aria-pressed':String(S.sc.ans[c.q]===v),on:()=>upd(m,()=>{S.sc.ans[c.q]=v})},t))),c.q==='inc'?h('small',{},'이 브라우저에만 저장'):null)),
+  ...m.c.filter(c=>c.q&&(m.g!=='x'||c.own&&c.s==='no'&&!ended)).map(c=>h('div',{className:'todo'},ASK[c.q][0],h('div',{className:'yn'},...ASK[c.q][1].map(([t,v])=>h('button',{'aria-pressed':String(S.sc.ans[c.q]===v),on:()=>upd(m,()=>{S.sc.ans[c.q]=v})},t))),c.q==='inc'?h('small',{},'이 브라우저에만 저장'):null)),
   m.nb&&m.g!=='x'?h('p',{className:'sub',style:'margin:8px 0 0'},'공지에 평점 기준이 없습니다. 직전 학기인지 누적인지 문의처에 확인하십시오.'):null,
+  m.note&&m.g!=='x'?h('p',{className:'sub',style:'margin:8px 0 0'},m.note):null,
   ):null,...foot(m,op))}
 // 장학 화면: '' 목록, sync 학교 정보 동기화, form 정보 입력·수정. pend 고른 동기화 항목, fm 입력 중인 값
 let pend={},view='',fm=null;
 const go2=v=>{view=v;fm=null;$('toast').hidden=true;if(v==='sync')pend=self()?{}:{...CN()};drawSch();$('sch').scrollTop=0};
 const COL=[...new Set(STU.map(x=>x.col))].sort();
-function fields(p){const pre=p.st!=='휴학'&&now()<GR,A=S.sc.ans,home='home'in A?A.home:p.home,n=(k,l,ph,st,mx)=>({k,l,ph,st,mx,num:1,v:p[k]}),o=(k,l,o,v,at)=>({k,l,o:[['','선택'],...o],v,at});return{pre,g:[
+function fields(p){const pre=p.st!=='휴학'&&now()<GR0,A=S.sc.ans,home='home'in A?A.home:p.home,n=(k,l,ph,st,mx)=>({k,l,ph,st,mx,num:1,v:p[k]}),o=(k,l,o,v,at)=>({k,l,o:[['','선택'],...o],v,at});return{pre,g:[
  ['학적',[{k:'st',l:'지금 상태',sg:Object.entries(SL),v:p.st},{k:'y',l:'학년',sg:[1,2,3,4].map(x=>[String(x),String(x)]),v:p.y},o('col','단과대학',COL.map(x=>[x,x]),p.col),{k:'fo',l:'외국인 유학생',sg:[['0','아니요'],['1','예']],v:yn(p.fo)}]],
  ['성적',[n(pre?'pg':'gpa','직전 학기 평점','4.5 만점',.01,4.5),n(pre?'pcr':'cr','직전 학기 이수학점','학점',1,24),n('cg','누적 평점','4.5 만점',.01,4.5)]],
  ['활동',[n('co','지도교수 상담','횟수',1,20),n('mi','비교과 마일리지','점수',1,9999),n('en','토익','점수',5,990)]],
@@ -754,15 +789,15 @@ function syncV(){const b=$('sch'),any=()=>CON.some(([k])=>pend[k]);b.replaceChil
   h('div',{className:'eb'},h('button',{on:()=>go2('')},'취소'),h('button',{className:'main',id:'agree',disabled:!any(),on:()=>{const c={push:1};for(const[k]of CON)if(pend[k])c[k]=1;S.sc=S.sc.con&&!self()?{...S.sc,con:c}:{con:c,who:0,v:{},ans:S.sc.ans};save();view='';draw();$('sch').scrollTop=0;toast('동기화 완료')}},'동의하고 동기화')),
   h('p',{className:'sub',style:'margin-top:12px'},'동의 문안은 시연용 초안입니다. 실제 운영 전에 개인정보보호 담당 부서의 검토가 필요합니다.'))}
 // 지금 비교에 쓰는 정보 한 줄 요약
-const mine2=()=>{const p=P(),pre=p.st!=='휴학'&&now()<GR,A=S.sc.ans,g=pre?p.pg:p.gpa,c=pre?p.pcr:p.cr,i=A.inc??p.inc;return[SL[p.st],p.y&&p.y+'학년',p.col,p.fo&&'유학생',g!=null&&`직전 평점 ${g}`,c!=null&&`직전 ${c}학점`,p.cg!=null&&`누적 ${p.cg}`,p.co!=null&&`상담 ${p.co}회`,p.mi!=null&&`마일리지 ${p.mi}점`,p.en!=null&&`토익 ${p.en}`,i&&i!=='모름'&&i+' 구간',p.full&&'등록금 전액 지원'].filter(Boolean).join(' · ')||'입력한 정보 없음'};
+const mine2=()=>{const p=P(),pre=p.st!=='휴학'&&now()<GR0,A=S.sc.ans,g=pre?p.pg:p.gpa,c=pre?p.pcr:p.cr,i=A.inc??p.inc;return[SL[p.st],p.y&&p.y+'학년',p.col,p.fo&&'유학생',g!=null&&`직전 평점 ${g}`,c!=null&&`직전 ${c}학점`,p.cg!=null&&`누적 ${p.cg}`,p.co!=null&&`상담 ${p.co}회`,p.mi!=null&&`마일리지 ${p.mi}점`,p.en!=null&&`토익 ${p.en}`,i&&i!=='모름'&&i+' 구간',p.full&&'등록금 전액 지원'].filter(Boolean).join(' · ')||'입력한 정보 없음'};
 // 고른 장학만 보기. 비어 있으면 전체
 const flt=new Set(),tog=k=>{if(!k)flt.clear();else if(!flt.delete(k))flt.add(k);const id=document.activeElement?.id;drawSch();if(id)$(id)?.focus()};
 function drawSch(){const c=S.sc.con,b=$('sch');if(view)return view==='sync'?syncV():form();
  const m=matches(),G=g=>m.filter(x=>x.g===g);
  if(!c){const l=m.filter(x=>x.g!=='x').sort(byE),w=(v,t,d,i)=>h('button',{id:'w-'+v,on:()=>go2(v)},icon(i),h('b',{},t),h('small',{},d));b.replaceChildren(h('h2',{},'내 장학'),h('p',{className:'sub',style:'margin:0'},'내 조건에 맞는 장학만 골라 보기'),
   h('div',{className:'way'},w('sync','학교 정보 동기화','원하는 정보만 선택','M4 10a8 8 0 0 1 14-4l2 2M20 3.500V8h-4.500M20 14a8 8 0 0 1-14 4l-2-2M4 20.500V16h4.500'),w('form','직접 입력','동기화 없이 입력','M4 20h4L19 9l-4-4L4 16zM13 7l4 4')),
-  h('section',{className:'gp all'},h('h3',{},'접수 중인 장학',h('b',{},String(l.length))),h('p',{className:'sub',style:'margin:-6px 0 12px'},'시험용 가상 공지'),...l.map(mcard)));return}
- b.replaceChildren(h('h2',{},'내 장학'),h('p',{className:'sub',style:'margin:0'},'시험용 가상 공지'),
+  h('section',{className:'gp all'},h('h3',{},'접수 중인 장학',h('b',{},String(l.length))),h('p',{className:'sub',style:'margin:-6px 0 12px'},SRC),...l.map(mcard)));return}
+ b.replaceChildren(h('h2',{},'내 장학'),h('p',{className:'sub',style:'margin:0'},SRC),
   h('div',{className:'my'},h('b',{},self()?'직접 입력한 정보':'동기화한 학교 정보'),h('p',{},mine2()),h('div',{className:'eb'},h('button',{id:'w-form',on:()=>go2('form')},'정보 수정'),h('button',{id:'w-sync',on:()=>go2('sync')},self()?'학교 정보 동기화':'동기화 항목 변경'))),
   self()?'':h('label',{className:'f',style:'margin:12px 0 4px;font-weight:500'},'가상 학생',h('select',{id:'who',onchange:e=>{S.sc.who=+e.target.value;S.sc.v={};S.sc.ans={};save();draw()}},...STU.map((x,i)=>h('option',{value:i,selected:S.sc.who===i},`${x.n} · ${x.d}`)))),
   h('div',{className:'allr'},h('button',{id:'t-all','aria-pressed':String(!flt.size),on:()=>tog()},'전체 선택')),
@@ -772,18 +807,18 @@ function drawSch(){const c=S.sc.con,b=$('sch');if(view)return view==='sync'?sync
   pol.s&&P().ws?h('p',{className:'sub',style:'margin:12px 0 0'},`계절학기 ${P().ws.cr}학점 수강 중`):'',
   ...Object.keys(ALLG).filter(k=>flt.size?flt.has(k):G(k).length).map(k=>h('section',{className:'gp '+k},h('h3',{},ALLG[k],h('b',{},String(G(k).length))),...order(m,k).map(mcard),G(k).length?'':h('p',{className:'sub'},'해당 없음'))),
   h('button',{on:()=>{S.sc=fresh().sc;S.got={};S.td=null;S.log=S.log.filter(x=>!x.p&&!x.sc);view='';flt.clear();save();draw();$('sch').scrollTop=0}},self()?'입력한 정보 지우기':'동의 철회하고 정보 지우기'))}
-const LB={go:'신청 가능',wait:'발표 대기',near:'조금만 더'},ALLG={...LB,done:'신청 완료',x:'신청 불가'},WK={g:['성적 발표 후 확인할 장학',()=>GR],s:['계절학기 성적 발표 후 확인할 장학',()=>SR],f:['1차 선정자 발표 후 확인할 장학',m=>m.r1]};
+const LB={go:'신청 가능',wait:'발표 대기',near:'조금만 더'},ALLG={...LB,done:'신청 완료',x:'신청 불가'},WK={g:['성적 발표 후 확인할 장학',m=>m.u?GR0:GR],s:['계절학기 성적 발표 후 확인할 장학',m=>m.u?SR0:SR],f:['1차 선정자 발표 후 확인할 장학',m=>m.r1]};
 const doing=x=>{const w=x.c.filter(q=>q.short),low=w.filter(q=>q.cur!==true);return[...(low.length?low:w.slice(-1)).map(q=>q.short),...todo(x)].filter((v,i,a)=>a.indexOf(v)===i).join(', ')},byE=(a,b)=>(a.e||'9')<(b.e||'9')?-1:1;
 // 제목마다 종류별로 묶는다. 종류가 하나면 번호 없이, 둘 이상이면 1) 2)를 붙인다
-const KIND={go:x=>x.r1?'2차 서류를 낼 장학':!x.e?'예산이 끝나기 전에 신청할 장학':{uwins:'UWINS에서 신청할 장학',site:'재단 누리집에서 신청할 장학',visit:'방문해서 신청할 장학',auto:'따로 신청하지 않아도 되는 장학'}[how(x)],wait:x=>WK[x.wk][0],near:x=>x.c.some(q=>q.s==='gap'||q.s==='fix')?'조건을 채우면 되는 장학':'정보를 확인하면 되는 장학'};
+const KIND={go:x=>x.r1?'2차 서류를 낼 장학':!x.e?'예산이 끝나기 전에 신청할 장학':{uwins:'UWINS에서 신청할 장학',site:'재단 누리집에서 신청할 장학',visit:'방문해서 신청할 장학',send:'메일이나 우편으로 서류를 낼 장학',auto:'따로 신청하지 않아도 되는 장학'}[how(x)],wait:x=>WK[x.wk][0],near:x=>x.c.some(q=>q.s==='gap'||q.s==='fix')?'조건을 채우면 되는 장학':'정보를 확인하면 되는 장학'};
 const groups=(m,k)=>{const o=new Map();for(const x of m.filter(x=>x.g===k).sort(byE)){const t=KIND[k](x);o.set(t,[...o.get(t)||[],x])}
  let a=[...o];if(k==='wait')a.sort((p,q)=>WK[p[1][0].wk][1](p[1][0])<WK[q[1][0].wk][1](q[1][0])?-1:1);
  return a.map(([t,l],i)=>({t:(a.length>1?`${i+1}) `:'')+t,d:k==='wait'?ko(WK[l[0].wk][1](l[0]))+(l[0].wk==='f'?' 발표':' 발표 후 바뀔 수 있어요'):'',l}))};
-const line=(x,k)=>{const n=[k==='go'?(x.e&&how(x)!=='auto'?ko(x.e)+' 17시까지':''):doing(x),x.nb?'평점 기준(직전·누적) 문의처 확인':''].filter(Boolean).join(', ');return`· ${x.t}${x.e?` (D-${diff(x.e,now())})`:''}${n?': '+n:''}`};
+const line=(x,k)=>{const n=[k==='go'?(x.e&&how(x)!=='auto'?due(x)+'까지':''):doing(x),x.nb?'평점 기준(직전·누적) 문의처 확인':''].filter(Boolean).join(', ');return`· ${x.t}${x.e?` (D-${diff(x.e,now())})`:''}${n?': '+n:''}`};
 // 접었을 때와 펼쳤을 때, 대화 답변이 모두 같은 세 제목을 쓴다
 const lines=m=>Object.keys(LB).map(k=>{const G=groups(m,k);return`${LB[k]} ${m.filter(x=>x.g===k).length}건\n`+(G.map(g=>g.t+(g.d?' · '+g.d:'')+'\n'+g.l.map(x=>line(x,k)).join('\n')).join('\n\n')||'· 지금은 없어요')});
 const rich=t=>t.split(/^((?:신청 가능|발표 대기|조금만 더) \d+건)$/m).flatMap((p,i)=>i%2?[h('b',{className:'hd3'},...hi(p))]:hi(p));
-function reach(){const L=lines(matches());S.log.push({r:'bot',p:1,t:`${hey()?P().n+' 학생의 조건':self()?'입력한 정보':'동기화한 정보'}${self()||!hey()?"로":"으로"} 확인했어요. 시험용 가상 공지 기준이에요.\n\n`+L.join('\n\n')});save();drawLog(1)}
+function reach(){const L=lines(matches());S.log.push({r:'bot',p:1,t:`${hey()?P().n+' 학생의 조건':self()?'입력한 정보':'동기화한 정보'}${self()||!hey()?"로":"으로"} 확인했어요. ${SRC}\n\n`+L.join('\n\n')});save();drawLog(1)}
 const NM={new:'새 공지',d7:'마감 7일 전',d1:'마감 하루 전'};
 let fold=false;
 function drawPin(){const seen2=SW()>=900&&tab==='sch',b=pinEl,c=S.sc.con,to=()=>{show('sch');$('sch').scrollTop=0};
@@ -793,7 +828,7 @@ function drawPin(){const seen2=SW()>=900&&tab==='sch',b=pinEl,c=S.sc.con,to=()=>
  if(SW()<900){b.replaceChildren(h('h2',{},`${hey()}${c.push?'물어보기 전에 먼저 알려 드려요.':'맞는 장학을 모아 두었어요.'}`),h('div',{className:'cnt'},...Object.keys(LB).map(k=>h('button',{className:N(k)?'':'zero',on:()=>{flt.clear();flt.add(k);drawSch();show('sch');$('sch').scrollTop=$('sch').querySelector('.allr').offsetTop-$('sch').offsetTop-14}},h('b',{},N(k)+'건'),LB[k]))));return}
  b.replaceChildren(...[h('div',{className:'ph'},h('h2',{},`${hey()}${c.push?'물어보기 전에 먼저 알려 드려요.':'맞는 장학을 모아 두었어요.'}`),h('button',{'aria-expanded':String(!fold),on:()=>{fold=!fold;drawPin()}},fold?'펼치기':'접기')),
   fold?h('p',{className:'sub'},...hi(['go','wait','near'].map(k=>`${LB[k]} ${N(k)}건`).join(', '))):null,
-  fold?null:h('p',{className:'tx'},...rich(t)),fold?null:h('p',{className:'sub'},'시험용 가상 공지 기준이에요.'),
+  fold?null:h('p',{className:'tx'},...rich(t)),fold?null:h('p',{className:'sub'},SRC),
   fold||seen2?null:h('button',{className:'main to',on:to},'조건 자세히 보기')].filter(Boolean))}
 // ---- 시뮬레이션
 const DAYS=35,PR={d1:0,res:1,new:2,d7:3};let day=0,cell=[0,0],timer=0,sub='sim';

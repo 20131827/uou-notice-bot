@@ -841,7 +841,10 @@ const hot=window.claude?.hot;hot?.snapshot?.(()=>({tab,sim,dr:!$('draft').hidden
 hot?.ready?hot.ready(start):start(hot?.data);
 (async()=>{const bad=()=>{if(rSt==='load'){rSt='fail';drawRnd()}};setTimeout(bad,10000);
   try{const db=await window.claude?.use('db');if(!db)return bad();db.doc('ntis/latest').onSnapshot(s=>{if(s.exists)setRnd(s.data());else if(!s.metadata?.fromCache)bad()},bad)}catch{bad()}})();
-(async()=>{try{sample=await window.claude?.use('sample')||null}catch{}mode()})();
+// Claude 밖(우리 웹 서버)에서는 서버의 /api/chat이 학교 LLM 서버에 물어 답한다. 실패하면 낱말 검색으로 답한다
+(async()=>{try{sample=await window.claude?.use('sample')||null}catch{}
+  if(!window.claude)sample=async p=>{const r=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt:p})});if(!r.ok)throw new Error('chat');return r.json()};
+  mode()})();
 (async()=>{try{const r=await fetch('/api/notices');if(r.ok)return setDb(await r.json())}catch{}dbSt='fail';drawNtc()})();
 }
 </script>

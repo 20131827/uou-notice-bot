@@ -19,11 +19,12 @@ from telegram.ext import (
 from app.chat import answer, chat_allowed
 from app.config import CATEGORIES, DEMO_TODAY, TELEGRAM_BOT_TOKEN, WEB_URL, setup_logging, today
 from app.models import Base, NoticeMark, PausedChat, Session, Subscription, engine
-from app.notifier import mark_button, send_deadline_notices
+from app.notifier import mark_button, send_deadline_notices, send_open_notices
 
 GUIDE = (
     "UOU! 찾아줘 알려줘 챙겨줘 알림봇이에요.\n"
     "관심 분야를 눌러 선택하거나 해제해 주세요. 선택한 분야의 새 공지와 마감 일정을 알려 드릴게요.\n"
+    "이미 올라온 공지는 아래 \"지금 접수 중인 공지 받기\"로 한 번에 받아 볼 수 있어요.\n"
     "궁금한 일정은 이 대화창에 그냥 물어보세요. 예: 수강신청 언제야?"
 )
 # 질문 하나의 최대 글자 수다. 넘는 부분은 잘라 낸다.
@@ -41,6 +42,7 @@ CATEGORY_CODES = {
     "research": "연구",
     "dorm": "기숙사",
 }
+OPEN_LABEL = "📋 지금 접수 중인 공지 받기"
 PAUSE_LABELS = ("🔔 전체 알림 켜짐 (누르면 꺼요)", "🔕 전체 알림 꺼짐 (누르면 켜요)")
 MARK_ANSWERS = {
     "MUTE": ("이 일정의 알림을 다시 켰어요.", "이 일정의 알림을 껐어요."),
@@ -58,6 +60,7 @@ def build_keyboard(chat_id: int) -> InlineKeyboardMarkup:
         [InlineKeyboardButton(f"{'✅' if c in selected else '⬜'} {c}", callback_data=c)]
         for c in CATEGORIES
     ]
+    rows.append([InlineKeyboardButton(OPEN_LABEL, callback_data="OPEN")])
     rows.append([InlineKeyboardButton(PAUSE_LABELS[paused], callback_data="PAUSE")])
     return InlineKeyboardMarkup(rows)
 
@@ -155,6 +158,14 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
         set_categories(chat_id, chosen)
         text = f"웹에서 고른 분야({', '.join(chosen)})로 맞췄어요. 아래에서 바꿀 수 있어요."
     await update.message.reply_text(text, reply_markup=build_keyboard(chat_id))
+    if chosen:
+        # 늦게 구독하면 이미 올라온 공지의 새 공지 알림을 받지 못하므로, 접수 중인 공지를 한 번 보내 준다.
+        await send_open_notices(context.bot, chat_id)
+
+
+async def on_open_click(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    await update.callback_query.answer()
+    await send_open_notices(context.bot, update.effective_chat.id)
 
 
 async def on_category_click(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
@@ -223,6 +234,7 @@ def main() -> None:
     application.add_handler(CommandHandler("start", start))
     # 버튼에 담긴 값의 모양으로 구분한다. 맞는 것이 없으면 분야 버튼이다.
     application.add_handler(CallbackQueryHandler(on_pause_click, pattern="^PAUSE$"))
+    application.add_handler(CallbackQueryHandler(on_open_click, pattern="^OPEN$"))
     application.add_handler(CallbackQueryHandler(on_mark_click, pattern=r"^(MUTE|DONE):\d+:\d+$"))
     application.add_handler(CallbackQueryHandler(on_category_click))
     # 명령이 아닌 글은 질문으로 본다. 단체방에서는 답하지 않는다.

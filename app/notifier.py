@@ -7,7 +7,8 @@ from sqlalchemy.exc import IntegrityError
 from telegram import Bot, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.error import BadRequest, Forbidden, TelegramError
 
-from app.config import DEMO_TODAY, WEB_URL, today
+from app.chat import is_open
+from app.config import CATEGORIES, DEMO_TODAY, WEB_URL, today
 from app.models import (
     Notice,
     NoticeCategory,
@@ -32,6 +33,8 @@ MARK_LABELS = {
     "DONE": ("⬜ 완료 표시", "✅ 완료했어요 (누르면 취소)"),
 }
 DETAIL_LABEL = "🔎 상세 일정 보기"
+# 접수 중인 공지를 한 번에 보낼 때 한 줄에 놓는 번호 버튼 수다.
+OPEN_BUTTONS_PER_ROW = 5
 
 
 def alert_date(notice: Notice) -> date | None:
@@ -133,6 +136,63 @@ def mark_keyboard(notices: list[Notice], timing: str) -> InlineKeyboardMarkup | 
         if WEB_URL:
             rows.append([detail_button(notice.id, number)])
     return InlineKeyboardMarkup(rows) if rows else None
+
+
+def format_open(notices: list[Notice], total: int, categories: list[str]) -> str:
+    """고른 분야에서 지금 접수 중인 공지를 마감이 가까운 순으로 한 메시지에 묶는다."""
+    head = f"📋 고른 분야({', '.join(categories)})에서 지금 접수 중인 공지가 {total}건 있어요."
+    if total > len(notices):
+        head += f" 날짜가 가까운 {len(notices)}건을 먼저 보여 드려요."
+    lines = [head]
+    for number, notice in enumerate(notices, start=1):
+        review = " (⚠️ 확인 필요)" if notice.needs_review else ""
+        lines += ["", f"{number}. {title_text(notice)}{review}"]
+        if schedule_text(notice):
+            days_left = ((notice.deadline or notice.start_date) - today()).days
+            lines.append(f"{schedule_text(notice)} ({f'D-{days_left}' if days_left else '오늘'})")
+    if WEB_URL:
+        lines += ["", "번호 버튼을 누르면 웹 화면에서 자세히 볼 수 있어요."]
+    return "\n".join(lines)
+
+
+async def send_open_notices(bot: Bot, chat_id: int) -> None:
+    """늦게 구독해 새 공지 알림을 놓친 학생이 요청하면, 고른 분야에서 접수 중인 공지를 한 번에 보낸다.
+
+    학생이 직접 요청한 것이라 전체 알림을 꺼 두었어도 보내고, 발송 기록에 남기지 않아 다시 받을 수 있다.
+    """
+    with Session() as session:
+        chosen = set(session.scalars(select(Subscription.category).where(Subscription.chat_id == chat_id)))
+        categories = [c for c in CATEGORIES if c in chosen]
+        if not categories:
+            await bot.send_message(chat_id, "먼저 위에서 관심 분야를 골라 주세요.")
+            return
+        in_categories = select(NoticeCategory.notice_id).where(NoticeCategory.category.in_(categories))
+        # 이 학생이 알림을 껐거나 완료로 표시한 일정은 뺀다.
+        marked = select(NoticeMark.notice_id).where(NoticeMark.chat_id == chat_id)
+        notices = [
+            notice
+            for notice in session.scalars(
+                select(Notice).where(Notice.id.in_(in_categories), Notice.id.not_in(marked))
+            )
+            if is_open(notice)
+        ]
+        if not notices:
+            await bot.send_message(chat_id, "고른 분야에 지금 접수 중인 공지가 없어요. 새 공지가 올라오면 알려 드릴게요.")
+            return
+        # 날짜가 가까운 것부터, 날짜가 없는 공지는 맨 뒤에 최근 게시 순으로 둔다.
+        notices.sort(key=lambda n: (n.deadline or n.start_date or date.max, -n.posted_at.toordinal()))
+        shown = notices[:BUNDLE_SIZE]
+        message = format_open(shown, len(notices), categories)
+        rows = []
+        if WEB_URL:
+            buttons = [
+                InlineKeyboardButton(f"🔎 {number}번", url=f"{WEB_URL}/?n={notice.id}")
+                for number, notice in enumerate(shown, start=1)
+            ]
+            rows = [buttons[i : i + OPEN_BUTTONS_PER_ROW] for i in range(0, len(buttons), OPEN_BUTTONS_PER_ROW)]
+            if len(notices) > len(shown):
+                rows.append([InlineKeyboardButton("🌐 웹 화면에서 모두 보기", url=WEB_URL)])
+    await bot.send_message(chat_id, message, reply_markup=InlineKeyboardMarkup(rows) if rows else None)
 
 
 async def send_new_notices(bot: Bot) -> None:

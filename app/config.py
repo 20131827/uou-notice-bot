@@ -14,6 +14,12 @@ LLM_BASE_URL = os.getenv("LLM_BASE_URL", "").rstrip("/")
 LLM_API_KEY = os.getenv("LLM_API_KEY", "")
 LLM_MODEL = os.getenv("LLM_MODEL", "")
 DEMO_TODAY = os.getenv("DEMO_TODAY", "")
+# 학교 공지 API. 주소가 비어 있으면 수집기가 더미 공지 파일을 읽는다. 게시판마다 요청 코드와 키가 따로 있다.
+SCHOOL_API_URL = os.getenv("SCHOOL_API_URL", "")
+SCHOOL_API_UWIN_REQ_CODE = os.getenv("SCHOOL_API_UWIN_REQ_CODE", "")
+SCHOOL_API_UWIN_KEY = os.getenv("SCHOOL_API_UWIN_KEY", "")
+SCHOOL_API_HOME_REQ_CODE = os.getenv("SCHOOL_API_HOME_REQ_CODE", "")
+SCHOOL_API_HOME_KEY = os.getenv("SCHOOL_API_HOME_KEY", "")
 
 # 팀 웹 화면의 분야와 순서를 맞춘다.
 CATEGORIES = ["장학", "학사", "일반", "행사", "취업", "연구", "기숙사"]

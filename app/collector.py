@@ -1,17 +1,29 @@
 # 학교 공지 API를 호출해 인터페이스 테이블에 적재하고, 이어서 분류와 새 공지 발송을 실행하는 수집기
 import asyncio
+import html
 import json
 import logging
+import re
 import sys
 from datetime import date
 from pathlib import Path
 
+import httpx
 from sqlalchemy import and_, func, or_, select
 from sqlalchemy.exc import DataError, IntegrityError
 from telegram import Bot
 from telegram.error import InvalidToken, TelegramError
 
-from app.config import TELEGRAM_BOT_TOKEN, setup_logging, today
+from app.config import (
+    SCHOOL_API_HOME_KEY,
+    SCHOOL_API_HOME_REQ_CODE,
+    SCHOOL_API_URL,
+    SCHOOL_API_UWIN_KEY,
+    SCHOOL_API_UWIN_REQ_CODE,
+    TELEGRAM_BOT_TOKEN,
+    setup_logging,
+    today,
+)
 from app.models import Base, IfNotice, Notice, Session, engine
 from app.notifier import send_new_notices
 from app.processor import process_new_notices
@@ -19,13 +31,76 @@ from app.processor import process_new_notices
 logger = logging.getLogger(__name__)
 
 SAMPLE_PATH = Path(__file__).parent.parent / "data" / "sample_notices.json"
+# 한 해 치 공지를 한꺼번에 주어 응답이 수십 MB일 수 있다.
+API_TIMEOUT = 60
+# 응답에는 여러 게시판이 섞여 온다. 학생 전체에게 알릴 게시판만 받는다.
+# UWIN의 학부공지와 대학원공지는 같은 글을 학과마다 올려 알림이 겹치고, 경조사게시판은 교직원용이라 받지 않는다.
+UWIN_BOARDS = {"학사공지"}
+# 홈페이지 게시판은 번호로만 온다. 제목을 보고 35는 일반 공지, 38은 취업과 대외활동으로 판단했다.
+HOME_BOARDS = {35, 38}
 
 
-def fetch_notices(path: Path) -> list[dict]:
-    # 학교 API 형식이 확정되기 전까지 더미 파일을 읽는다. 확정되면 이 모듈만 고친다.
-    # API를 연결하면 호출한 게시판에 따라 board_id를 다르게 붙인다.
-    items = json.loads(path.read_text(encoding="utf-8"))
+def fetch_notices(path: Path | None) -> list[dict]:
+    """인터페이스 테이블에 넣을 형식으로 공지를 돌려준다. 학교 API의 형식이 바뀌면 이 모듈만 고친다."""
+    if path is None and SCHOOL_API_URL:
+        return fetch_from_school_api()
+    # 파일을 지정했거나 학교 API 주소가 없으면 더미 파일을 읽는다.
+    items = json.loads((path or SAMPLE_PATH).read_text(encoding="utf-8"))
     return [{"board_id": "SAMPLE", **item} for item in items]
+
+
+def fetch_from_school_api() -> list[dict]:
+    # 작성자와 작성 부서는 알림에 쓰지 않으므로 옮기지 않는다.
+    notices = []
+    for row in call_school_api(SCHOOL_API_UWIN_REQ_CODE, SCHOOL_API_UWIN_KEY):
+        if row["게시판구분코드"] in UWIN_BOARDS:
+            notices.append(
+                {
+                    "board_id": "UWIN",
+                    "external_id": str(row["공지사항번호"]),
+                    "title": html.unescape(row["제목"]).strip(),
+                    "body": to_text(row["내용"]),
+                    "posted_at": row["게시시작일시"][:10],
+                    # 게시종료일시는 글을 내리는 날이라 마감일로 쓰지 않는다. 마감일은 AI가 본문에서 뽑는다.
+                    "deadline": None,
+                }
+            )
+    for row in call_school_api(SCHOOL_API_HOME_REQ_CODE, SCHOOL_API_HOME_KEY):
+        if row["게시판구분코드"] in HOME_BOARDS:
+            notices.append(
+                {
+                    "board_id": "HOME",
+                    "external_id": str(row["공지사항번호"]),
+                    "title": html.unescape(row["제목"]).strip(),
+                    # 본문이 이미지뿐인 공지는 내용텍스트가 비어 있어 제목만으로 분류된다.
+                    "body": to_text(row["내용텍스트"]),
+                    # 홈페이지 공지는 게시시작일시가 비어 있다.
+                    "posted_at": row["등록일시"][:10],
+                    "deadline": None,
+                }
+            )
+    return notices
+
+
+def call_school_api(req_code: str, api_key: str) -> list[dict]:
+    # 요청 값은 게시년도 하나뿐이고, 그해 공지를 모두 돌려준다.
+    response = httpx.post(
+        SCHOOL_API_URL,
+        headers={"reqCode": req_code, "apiKey": api_key},
+        json={"yy": str(today().year)},
+        timeout=API_TIMEOUT,
+    )
+    response.raise_for_status()
+    return response.json()["data"]
+
+
+def to_text(value: str | None) -> str:
+    """HTML 태그와 &nbsp; 같은 문자 참조를 걷어 내고 글자만 남긴다."""
+    text = re.sub(r"(?is)<(style|script)\b.*?</\1>|<!--.*?-->", "", value or "")
+    text = re.sub(r"(?i)<br\s*/?>|</(p|div|tr|li|h\d)>", "\n", text)
+    text = html.unescape(re.sub(r"<[^>]+>", "", text))
+    lines = (" ".join(line.split()) for line in text.splitlines())
+    return "\n".join(line for line in lines if line)
 
 
 def is_duplicate(session, notice: IfNotice) -> bool:
@@ -41,7 +116,7 @@ def is_duplicate(session, notice: IfNotice) -> bool:
     return session.scalar(select(IfNotice.id).where(or_(same_number, same_content)).limit(1)) is not None
 
 
-def collect(path: Path = SAMPLE_PATH) -> int:
+def collect(path: Path | None = None) -> int:
     """중복이 아닌 공지만 인터페이스 테이블에 넣고 그 건수를 돌려준다."""
     count = 0
     with Session() as session:
@@ -88,8 +163,15 @@ async def notify() -> int:
 def main() -> None:
     setup_logging()
     Base.metadata.create_all(engine)
-    # 시연할 때는 파일을 지정해 한 건씩 넣는다. 예: python -m app.collector data/demo_1.json
-    count = collect(Path(sys.argv[1])) if len(sys.argv) > 1 else collect()
+    # 파일을 지정하지 않으면 학교 API에서 받는다. 시연할 때는 파일을 지정해 한 건씩 넣는다.
+    # 예: python -m app.collector data/demo_1.json
+    try:
+        count = collect(Path(sys.argv[1])) if len(sys.argv) > 1 else collect()
+    except httpx.HTTPError as error:
+        # 원래 오류 메시지에는 학교 API 주소가 들어 있어 출력하지 않는다.
+        raise SystemExit(
+            f"학교 공지 API에서 공지를 받지 못했습니다. ({type(error).__name__})"
+        ) from None
     print(f"새 공지 {count}건을 인터페이스 테이블에 넣었습니다.")
     # 수집 직후에 분류와 발송까지 한다. 지난 실행에서 끝내지 못한 공지도 함께 처리한다.
     process_new_notices()

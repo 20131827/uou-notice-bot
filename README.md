@@ -70,6 +70,12 @@ docker compose up -d --wait
 - `.env`에 학교 API 주소가 없으면 기본 더미 공지 10건을 넣습니다. 게시일이 지난 공지여서 알림이 오지 않을 수 있습니다. 알림은 아래 4번의 시연용 공지로 확인합니다.
 - 학교 API 주소가 있으면 올해 공지를 받아 새 공지만 넣습니다. 처음 실행할 때는 수백 건을 한 건씩 AI로 분류하므로 10분 넘게 걸릴 수 있습니다. 다시 실행하면 그 뒤에 올라온 공지만 넣습니다.
 - 학교 API 주소가 있어도 `python -m app.collector data/sample_notices.json`처럼 파일을 지정하면 그 파일을 읽습니다.
+- 학교 API가 아직 최근 공지를 주지 않아, 응답과 똑같은 형식의 공지 파일을 따로 두었습니다. `data/api_uwin.json`(UWIN 공지사항 조회)과 `data/api_home.json`(홈페이지 공지사항 조회)이고, 2026년 12월에 올라온 2027학년도 1학기 공지 40건을 담고 있습니다. 학교 API의 응답과 같은 코드로 읽으므로 받는 게시판만 골라 넣습니다. 이 공지는 팀이 직접 쓴 것이고 실제 학교 공지가 아닙니다.
+
+```powershell
+.\.venv\Scripts\python.exe -m app.collector data/api_uwin.json
+.\.venv\Scripts\python.exe -m app.collector data/api_home.json
+```
 
 ### 4. 시연
 
@@ -117,6 +123,7 @@ docker compose up -d --wait
 | 경로 | 역할 |
 |---|---|
 | `data/sample_notices.json` | 기본 더미 공지 10건 |
+| `data/api_uwin.json`, `data/api_home.json` | 학교 API 응답과 같은 형식으로 만든 공지 (UWIN 23건, 홈페이지 21건, 그중 받는 게시판의 공지 40건) |
 | `data/demo_1.json` ~ `demo_7.json` | 시연 때 한 건씩 보내는 더미 공지 |
 | `docker-compose.yml` | PostgreSQL 실행 설정 |
 | `app/config.py` | `.env` 설정, 분야 목록, 로그 설정 |

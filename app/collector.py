@@ -45,16 +45,23 @@ HOME_BOARDS = {35, 38}
 def fetch_notices(path: Path | None) -> list[dict]:
     """인터페이스 테이블에 넣을 형식으로 공지를 돌려준다. 학교 API의 형식이 바뀌면 이 모듈만 고친다."""
     if path is None and SCHOOL_API_URL:
-        return fetch_from_school_api()
-    # 파일을 지정했거나 학교 API 주소가 없으면 더미 파일을 읽는다.
+        return from_uwin(call_school_api(SCHOOL_API_UWIN_REQ_CODE, SCHOOL_API_UWIN_KEY)) + from_home(
+            call_school_api(SCHOOL_API_HOME_REQ_CODE, SCHOOL_API_HOME_KEY)
+        )
+    # 파일을 지정했거나 학교 API 주소가 없으면 파일을 읽는다.
     items = json.loads((path or SAMPLE_PATH).read_text(encoding="utf-8"))
+    if isinstance(items, dict):
+        # 학교 API 응답을 그대로 담은 파일이다(data/api_uwin.json, data/api_home.json). 홈페이지 공지에만 게시년도가 있다.
+        rows = items["data"]
+        return from_home(rows) if rows and "게시년도" in rows[0] else from_uwin(rows)
     return [{"board_id": "SAMPLE", **item} for item in items]
 
 
-def fetch_from_school_api() -> list[dict]:
+def from_uwin(rows: list[dict]) -> list[dict]:
+    """UWIN 공지사항 조회 응답을 인터페이스 테이블 형식으로 바꾼다."""
     # 작성자와 작성 부서는 알림에 쓰지 않으므로 옮기지 않는다.
     notices = []
-    for row in call_school_api(SCHOOL_API_UWIN_REQ_CODE, SCHOOL_API_UWIN_KEY):
+    for row in rows:
         if row["게시판구분코드"] in UWIN_BOARDS:
             notices.append(
                 {
@@ -69,7 +76,13 @@ def fetch_from_school_api() -> list[dict]:
                     "deadline": None,
                 }
             )
-    for row in call_school_api(SCHOOL_API_HOME_REQ_CODE, SCHOOL_API_HOME_KEY):
+    return notices
+
+
+def from_home(rows: list[dict]) -> list[dict]:
+    """홈페이지 공지사항 조회 응답을 인터페이스 테이블 형식으로 바꾼다."""
+    notices = []
+    for row in rows:
         if row["게시판구분코드"] in HOME_BOARDS:
             notices.append(
                 {
@@ -192,6 +205,7 @@ def main() -> None:
     Base.metadata.create_all(engine)
     # 파일을 지정하지 않으면 학교 API에서 받는다. 시연할 때는 파일을 지정해 한 건씩 넣는다.
     # 예: python -m app.collector data/demo_1.json
+    # 학교 API 응답과 같은 형식의 파일도 읽는다. 예: python -m app.collector data/api_uwin.json
     try:
         count = collect(Path(sys.argv[1])) if len(sys.argv) > 1 else collect()
     except httpx.HTTPError as error:

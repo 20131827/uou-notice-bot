@@ -331,7 +331,8 @@ const js=(w,a,b)=>{const c=w.charCodeAt(w.length-1)-44032;return w+(c>=0&&c<1117
 function tell(x,q){const n=diff(x.s,now()),e=diff(x.e,now()),one=x.s===x.e,left=v=>v?`${v}일 남았어요.`:'오늘이에요.';
   if(n>0)return js(x.t,'은','는')+'\n'+(one?`${ko(x.s)}이에요. `:/부터/.test(q)?`${ko(x.s)}부터예요. `:/까지|마감/.test(q)?`${ko(x.e)}까지예요. 시작까지 `:`${ko(x.s)}부터\n${ko(x.e)}까지예요. 시작까지 `)+left(n);
   return one?`${js(x.t,'은','는')} 오늘이에요.`:`${ko(x.e)}까지예요.\n${ko(x.s)}부터 진행 중이에요.`+(e?'':' 오늘이 마지막 날이에요.')+'\n내가 대상인지는 확인이 필요해요.'}
-// 학사일정 하나를 정확히 짚은 날짜 질문은 AI 없이 바로 답한다
+// 학사일정 하나를 정확히 짚은 날짜 질문은 AI 없이 바로 답한다. 단 AI를 쓸 수 있고 공지에 본문이 있으면 본문까지 읽은 AI 답을 쓴다.
+// 시작일이 예비 신청 날로 잡힌 공지가 있어서 본문의 기간이 더 정확하다. AI 호출이 실패하면 이 답으로 돌아온다
 function exact(q){if(!/언제|며칠|기간|까지|부터|일정/.test(q))return;
   const w=q.replace(/[?!.,·]/g,' ').split(/\s+/).map(v=>v.length>2?v.replace(/(은|는|이|가|을|를|도)$/,''):v).filter(v=>v.length>1&&!/^(신청|언제|며칠|기간|까지|부터|일정|시작|끝나|나와|알려|학사)/.test(v));
   return w.length?all().filter(x=>x.f==='학사'&&x.s&&open(x)&&w.every(v=>x.t.replace('휴·복학','휴학 복학').includes(v))).sort(byDate)[0]:null}
@@ -452,12 +453,12 @@ ${kb}<목록>${JSON.stringify(list)}</목록>
     if(k){const a=talk(r.text);S.log.push({r:'bot',rs:k,q:1,a,t:a||RSK.text(k)});save();drawLog(1);return}
     const ids=((r.text.match(/\[\[([^\]]*)/)||[])[1]||'').split(',').map(s=>s.trim()).filter(x=>byId(x)||rs&&RSK.E[x]);
     S.log.push({r:'bot',t:clean(r.text)||'답을 만들지 못했어요. 다시 물어봐 주세요.',ids:ids.filter(x=>byId(x)&&open(byId(x))).slice(0,3),old:ids.filter(x=>byId(x)&&!open(byId(x))).slice(0,3),n:ids.filter(x=>!byId(x)).slice(0,2),k:rs&&!ids.some(byId)?1:0});save();drawLog(1);
-  }catch(e){if(e?.code==='not_granted')sample=null;rs?rsSay(k||RSK.best(q),1):local(q);mode()}
+  }catch(e){if(e?.code==='not_granted')sample=null;const x=!rs&&exact(q);rs?rsSay(k||RSK.best(q),1):x?say(tell(x,q),[x.id]):local(q);mode()}
   finally{rw.remove();busy=false;$('send').disabled=false}
 }
 function mode(){if(!sample)$('mode').textContent='현재 낱말 검색으로 답변. 개인정보 제외하고 입력'}
 $('bell').onclick=()=>setOn(!S.on);$('on').onchange=e=>setOn(e.target.checked);
-$('ask').onsubmit=e=>{e.preventDefault();const q=$('q').value.trim();if(!q||busy)return;talked=true;$('q').value='';if(SW()<900&&S.sc.con){fold=true;drawPin()}S.log.push({r:'me',t:q});drawLog(1);if(/장학/.test(q)&&/(받을|가능|맞는|추천|자격|조건|내가|나한테)/.test(q)){if(S.sc.con)return reach();say('"내 장학"에서 학교 정보를 동기화하거나 직접 입력하면 신청할 수 있는 장학과 조건이 조금 부족한 장학을 나눠서 알려 드려요. 우선 접수 중인 장학부터 보여 드릴게요.',all().filter(x=>fs(x).includes('장학')&&open(x)).sort(byDate).slice(0,3).map(x=>x.id));return}const x=exact(q);if(x)return say(tell(x,q),[x.id]);const last=S.log.filter(m=>m.r==='bot').pop(),rs=window.RSK&&(RSK.is(q)||!!(last?.rs||last?.n?.length));if(rs){const k=RSK.quick(q);if(k&&(!sample||RSK.solo(q,k)))return rsSay(k,1);if(!sample&&RSK.is(q)||!sample&&RSK.best(q)!=='menu')return rsSay(RSK.best(q),1);if(k)return askAI(q,rs,k)}sample?askAI(q,rs):local(q)};
+$('ask').onsubmit=e=>{e.preventDefault();const q=$('q').value.trim();if(!q||busy)return;talked=true;$('q').value='';if(SW()<900&&S.sc.con){fold=true;drawPin()}S.log.push({r:'me',t:q});drawLog(1);if(/장학/.test(q)&&/(받을|가능|맞는|추천|자격|조건|내가|나한테)/.test(q)){if(S.sc.con)return reach();say('"내 장학"에서 학교 정보를 동기화하거나 직접 입력하면 신청할 수 있는 장학과 조건이 조금 부족한 장학을 나눠서 알려 드려요. 우선 접수 중인 장학부터 보여 드릴게요.',all().filter(x=>fs(x).includes('장학')&&open(x)).sort(byDate).slice(0,3).map(x=>x.id));return}const x=exact(q);if(x&&(!sample||!x.body))return say(tell(x,q),[x.id]);const last=S.log.filter(m=>m.r==='bot').pop(),rs=window.RSK&&(RSK.is(q)||!!(last?.rs||last?.n?.length));if(rs){const k=RSK.quick(q);if(k&&(!sample||RSK.solo(q,k)))return rsSay(k,1);if(!sample&&RSK.is(q)||!sample&&RSK.best(q)!=='menu')return rsSay(RSK.best(q),1);if(k)return askAI(q,rs,k)}sample?askAI(q,rs):local(q)};
 $('q').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.isComposing)e.stopPropagation()});
 const ask=(t,f)=>{if(busy)return;talked=true;S.log.push({r:'me',t});f()};
 const who=()=>{S.log.push({r:'bot',who:1,t:'담당 부서예요. 연결이 안 되면 대표번호\n052-277-3101로 문의해 주세요.'});save();drawLog(1)};

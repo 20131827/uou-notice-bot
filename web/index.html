@@ -227,7 +227,7 @@ textarea{min-height:180px;resize:vertical}
 @container scr (max-width:599px){.num{grid-template-columns:repeat(2,minmax(0,1fr))}.num b{font-size:30px}
 .mxw{display:none}.mxm{display:block}.mxm ul{list-style:none;margin:10px 0 0;padding:0}.mxm li button{width:100%;display:flex;justify-content:space-between;align-items:center;gap:10px;border:0;border-bottom:1px solid var(--line);border-radius:0;background:none;padding:10px 4px;text-align:left}.mxm li button[aria-pressed=true]{background:var(--soft)}
 .mxm b{flex:none;font-size:14px;font-weight:600;padding:2px 11px;border-radius:14px;color:var(--sub)}.mxm b.go{background:var(--btn);color:#fff}.mxm b.wait{background:var(--soft);color:var(--key)}.mxm b.near{background:var(--nr);color:var(--ink)}.mxm em{font-style:normal;font-size:13px;color:var(--key);font-weight:700}
-#quick{justify-content:space-between;gap:4px;overflow:visible;padding:8px clamp(8px,4cqi,16px)}#quick button{font-size:clamp(12px,3.6cqi,13px);padding:4px clamp(5px,calc(9cqi - 23px),12px);min-height:36px;white-space:nowrap;letter-spacing:-.02em}
+#quick{gap:6px;overflow:visible;padding:8px clamp(8px,4cqi,16px)}#quick button{flex:1;min-width:0;font-size:clamp(12px,3.6cqi,14px);padding:4px;min-height:38px;white-space:nowrap;letter-spacing:-.02em}
 #pin{max-height:46%;padding:13px 16px}#pin h2{font-size:18px}
 .sum{gap:8px}.sum button{padding:12px 10px;font-size:13.500px;letter-spacing:-.03em;white-space:nowrap}.sum b{font-size:32px;letter-spacing:0}
 .time{flex-wrap:wrap}.time b{width:100%}.yn{gap:6px}.yn button{flex:1 1 auto;padding:6px 8px}
@@ -265,7 +265,7 @@ textarea{min-height:180px;resize:vertical}
   </form>
 </div></section>
 </main>
-<nav aria-label="화면"><button id="tab-chat" data-t="chat"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H10l-4 4v-4H4z"/></svg>대화</button><button data-t="sch"><svg viewBox="0 0 24 24"><path d="M12 4 2.500 8.500 12 13l9.500-4.500zM6.500 10.500V16c3 2.500 8 2.500 11 0v-5.500"/></svg>내 장학</button><button data-t="cal"><svg viewBox="0 0 24 24"><path d="M4 6h16v14H4zM4 10.500h16M8.500 3.500v4M15.500 3.500v4"/></svg>일정</button><button data-t="ntc"><svg viewBox="0 0 24 24"><path d="M6 3.500h12v17H6zM9 8h6M9 12h6M9 16h3.500"/></svg>공지</button><button data-t="rnd"><svg viewBox="0 0 24 24"><path d="M9.500 3.500h5M10.500 3.500v6L5 19a1 1 0 0 0 .900 1.500h12.200A1 1 0 0 0 19 19l-5.500-9.500v-6M8 14.500h8"/></svg>교외연구</button><button data-t="set"><svg viewBox="0 0 24 24"><path d="M6 17v-6a6 6 0 0 1 12 0v6l1.500 1.500h-15zM10 21h4"/></svg>알림 설정</button></nav>
+<nav aria-label="화면"><button id="tab-chat" data-t="chat"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H10l-4 4v-4H4z"/></svg>대화</button><button data-t="sch"><svg viewBox="0 0 24 24"><path d="M12 4 2.500 8.500 12 13l9.500-4.500zM6.500 10.500V16c3 2.500 8 2.500 11 0v-5.500"/></svg>내 장학</button><button data-t="cal"><svg viewBox="0 0 24 24"><path d="M4 6h16v14H4zM4 10.500h16M8.500 3.500v4M15.500 3.500v4"/></svg>일정</button><button data-t="rnd"><svg viewBox="0 0 24 24"><path d="M9.500 3.500h5M10.500 3.500v6L5 19a1 1 0 0 0 .900 1.500h12.200A1 1 0 0 0 19 19l-5.500-9.500v-6M8 14.500h8"/></svg>교외연구</button><button data-t="set"><svg viewBox="0 0 24 24"><path d="M6 17v-6a6 6 0 0 1 12 0v6l1.500 1.500h-15zM10 21h4"/></svg>알림 설정</button></nav>
 <div id="sheet" hidden></div><div id="toast" role="status" hidden></div>
 </div></div></div></div></div>
 <script src="rs.js"></script>
@@ -462,12 +462,12 @@ $('ask').onsubmit=e=>{e.preventDefault();const q=$('q').value.trim();if(!q||busy
 $('q').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.isComposing)e.stopPropagation()});
 const ask=(t,f)=>{if(busy)return;talked=true;S.log.push({r:'me',t});f()};
 const who=()=>{S.log.push({r:'bot',who:1,t:'담당 부서예요. 연결이 안 되면 대표번호\n052-277-3101로 문의해 주세요.'});save();drawLog(1)};
-const Q={'장학 정보':null,'연구 기회':()=>{const own=all().filter(x=>fs(x).includes('연구')&&!x.rn&&!x.no[S.st]&&open(x)).sort(byDate),nt=RN.filter(x=>rs(x)==='접수중').sort(byDate),ids=[...own.slice(0,Math.max(2,3-nt.length)),...nt].slice(0,3).map(x=>x.id);S.log.push({r:'bot',rb:1,ids,t:ids.length?'지금 살펴볼 연구 공고예요. 누르면 대상과 문의처가 나와요.':'지금 접수 중인 연구 공고는 없어요.'});save();drawLog(1)},'담당자 찾기':who};
+const Q={'장학 정보':'sch','공지':'ntc','연구 기회':()=>{const own=all().filter(x=>fs(x).includes('연구')&&!x.rn&&!x.no[S.st]&&open(x)).sort(byDate),nt=RN.filter(x=>rs(x)==='접수중').sort(byDate),ids=[...own.slice(0,Math.max(2,3-nt.length)),...nt].slice(0,3).map(x=>x.id);S.log.push({r:'bot',rb:1,ids,t:ids.length?'지금 살펴볼 연구 공고예요. 누르면 대상과 문의처가 나와요.':'지금 접수 중인 연구 공고는 없어요.'});save();drawLog(1)},'담당자 찾기':who};
 // 대화만 지운다. 동의한 학생 정보와 설정, 미리보기 날짜는 그대로
 $('clr').onclick=()=>{hello();drawPin();if(SW()<900)show('chat');drawLog(1)};
 // 처음 온 학생의 화면으로. 직원이 등록한 공지는 남긴다
 $('again').onclick=()=>{S={...fresh(),add:S.add};sim='';month='';pick='';flt.clear();seen.clear();view='';fm=null;fold=SW()<900;$('q').value='';hello();draw();show(SW()<900?'chat':'sch');$('sch').scrollTop=0;drawLog(1)};
-$('quick').append(...Object.entries(Q).map(([t,f])=>h('button',{on:()=>f?ask(t,f):(show('sch'),$('sch').scrollTop=0)},t)));
+$('quick').append(...Object.entries(Q).map(([t,f])=>h('button',{on:()=>f.call?ask(t,f):(show(f),$(f).scrollTop=0)},t)));
 
 function drawCal(){
   month=month||now().slice(0,7);const[y,m]=month.split('-').map(Number),items=all().filter(x=>inMy(x)&&kd(x));

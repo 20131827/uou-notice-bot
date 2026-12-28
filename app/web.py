@@ -72,13 +72,17 @@ def ask_llm(prompt: str) -> str:
         json={
             "model": LLM_MODEL,
             "temperature": 0.2,
-            "max_tokens": 1500,
+            # 이 모델은 답을 쓰기 전에 생각한 글도 출력 길이에 들어간다. 넉넉하지 않으면 답이 비어서 온다.
+            "max_tokens": 4000,
             "messages": [{"role": "user", "content": prompt}],
         },
         timeout=60,
     )
     response.raise_for_status()
-    return response.json()["choices"][0]["message"]["content"] or ""
+    text = response.json()["choices"][0]["message"]["content"]
+    if not text:
+        raise ValueError("답이 비어 있습니다.")
+    return text
 
 
 class Handler(SimpleHTTPRequestHandler):

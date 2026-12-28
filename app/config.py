@@ -14,6 +14,10 @@ LLM_BASE_URL = os.getenv("LLM_BASE_URL", "").rstrip("/")
 LLM_API_KEY = os.getenv("LLM_API_KEY", "")
 LLM_MODEL = os.getenv("LLM_MODEL", "")
 DEMO_TODAY = os.getenv("DEMO_TODAY", "")
+# 본문이 이미지뿐인 공지를 읽는 글자 인식 모델(해커톤 AI 서버, OpenAI 호환). 주소가 비어 있으면 읽지 않고 본문을 비워 둔다.
+OCR_BASE_URL = os.getenv("HACKATHON_BASE_URL", "").rstrip("/")
+OCR_API_KEY = os.getenv("HACKATHON_API_KEY", "")
+OCR_MODEL = os.getenv("OCR_MODEL", "olmocr-2-7b")
 # 학교 공지 API. 주소가 비어 있으면 수집기가 더미 공지 파일을 읽는다. 게시판마다 요청 코드와 키가 따로 있다.
 SCHOOL_API_URL = os.getenv("SCHOOL_API_URL", "")
 SCHOOL_API_UWIN_REQ_CODE = os.getenv("SCHOOL_API_UWIN_REQ_CODE", "")

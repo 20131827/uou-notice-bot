@@ -7,6 +7,7 @@ import re
 import sys
 from datetime import date
 from pathlib import Path
+from urllib.parse import urljoin, urlsplit
 
 import httpx
 from sqlalchemy import and_, func, or_, select
@@ -26,6 +27,7 @@ from app.config import (
 )
 from app.models import Base, IfNotice, Notice, Session, engine
 from app.notifier import send_new_notices
+from app.ocr import read_images
 from app.processor import process_new_notices
 
 logger = logging.getLogger(__name__)
@@ -61,6 +63,7 @@ def fetch_from_school_api() -> list[dict]:
                     "external_id": str(row["공지사항번호"]),
                     "title": html.unescape(row["제목"]).strip(),
                     "body": to_text(row["내용"]),
+                    "images": image_urls(row["내용"], "https://uwin.ulsan.ac.kr/"),
                     "posted_at": row["게시시작일시"][:10],
                     # 게시종료일시는 글을 내리는 날이라 마감일로 쓰지 않는다. 마감일은 AI가 본문에서 뽑는다.
                     "deadline": None,
@@ -73,8 +76,9 @@ def fetch_from_school_api() -> list[dict]:
                     "board_id": f"HOME-{row['게시판구분코드']}",
                     "external_id": str(row["공지사항번호"]),
                     "title": html.unescape(row["제목"]).strip(),
-                    # 본문이 이미지뿐인 공지는 내용텍스트가 비어 있어 제목만으로 분류된다.
+                    # 본문이 이미지뿐인 공지는 내용텍스트가 비어 있다. 내용html은 태그까지 문자 참조로 바뀌어 온다.
                     "body": to_text(row["내용텍스트"]),
+                    "images": image_urls(html.unescape(row["내용html"] or ""), "https://www.ulsan.ac.kr/"),
                     # 홈페이지 공지는 게시시작일시가 비어 있다.
                     "posted_at": row["등록일시"][:10],
                     "deadline": None,
@@ -104,6 +108,17 @@ def to_text(value: str | None) -> str:
     return "\n".join(line for line in lines if line)
 
 
+def image_urls(html_text: str | None, base: str) -> list[str]:
+    """본문 HTML에서 이미지 주소를 뽑는다. 공지에 적힌 주소를 그대로 열게 되므로 학교 사이트의 이미지만 남긴다."""
+    sources = re.findall(r"(?i)<img\b[^>]*?\bsrc\s*=\s*[\"']([^\"']+)[\"']", html_text or "")
+    urls = [urljoin(base, html.unescape(source)) for source in sources]
+    return [
+        url
+        for url in urls
+        if urlsplit(url).scheme == "https" and (urlsplit(url).hostname or "").endswith(".ulsan.ac.kr")
+    ]
+
+
 def is_duplicate(session, notice: IfNotice) -> bool:
     """같은 게시판의 같은 번호이거나, 번호가 달라도 제목·본문·게시일이 모두 같으면 중복이다."""
     same_number = and_(
@@ -123,11 +138,22 @@ def collect(path: Path | None = None) -> int:
     with Session() as session:
         for number, item in enumerate(fetch_notices(path), start=1):
             try:
+                body = item["body"]
+                if not body and item.get("images"):
+                    # 본문이 이미지뿐인 공지는 이미지의 글자를 읽어 본문으로 넣는다.
+                    # 이미 넣은 공지의 이미지를 수집할 때마다 다시 읽지 않도록 번호부터 확인한다.
+                    known = select(IfNotice.id).where(
+                        IfNotice.board_id == item["board_id"],
+                        IfNotice.external_id == item["external_id"],
+                    )
+                    if session.scalar(known.limit(1)) is not None:
+                        continue
+                    body = read_images(item["images"])
                 notice = IfNotice(
                     board_id=item["board_id"],
                     external_id=item["external_id"],
                     title=item["title"],
-                    body=item["body"],
+                    body=body,
                     # 시연용 더미는 게시일을 비워 두어 수집한 날짜로 넣는다.
                     posted_at=date.fromisoformat(item["posted_at"]) if item["posted_at"] else today(),
                     deadline=date.fromisoformat(item["deadline"]) if item["deadline"] else None,

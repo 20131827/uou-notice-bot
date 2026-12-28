@@ -33,8 +33,6 @@ MARK_LABELS = {
     "DONE": ("⬜ 완료 표시", "✅ 완료했어요 (누르면 취소)"),
 }
 DETAIL_LABEL = "🔎 상세 일정 보기"
-# 접수 중인 공지를 한 번에 보낼 때 한 줄에 놓는 번호 버튼 수다.
-OPEN_BUTTONS_PER_ROW = 5
 
 
 def alert_date(notice: Notice) -> date | None:
@@ -119,22 +117,22 @@ def mark_button(kind: str, notice_id: int, number: int, marked: bool = False) ->
     return InlineKeyboardButton(label, callback_data=f"{kind}:{notice_id}:{number}")
 
 
-def detail_button(notice_id: int, number: int) -> InlineKeyboardButton:
-    """누르면 웹 화면에서 그 공지가 펼쳐져 열린다. 웹 화면이 주소의 n 값을 읽는다."""
-    label = f"{number}번 {DETAIL_LABEL}" if number else DETAIL_LABEL
-    return InlineKeyboardButton(label, url=f"{WEB_URL}/?n={notice_id}")
+def detail_keyboard(notices: list[Notice]) -> list[list[InlineKeyboardButton]]:
+    """상세 일정 보기 버튼 한 줄. 한 건이면 웹 화면에서 그 공지가 펼쳐져 열리고(웹 화면이 주소의 n 값을 읽는다), 여러 건이면 웹 화면의 첫 화면이 열린다."""
+    if not WEB_URL:
+        return []
+    url = f"{WEB_URL}/?n={notices[0].id}" if len(notices) == 1 else WEB_URL
+    return [[InlineKeyboardButton(DETAIL_LABEL, url=url)]]
 
 
 def mark_keyboard(notices: list[Notice], timing: str) -> InlineKeyboardMarkup | None:
-    """앞으로 마감 알림이 더 갈 일정에만 알림 끄기와 완료 버튼을 붙인다. 웹 화면 주소가 있으면 상세 일정 보기도 붙인다."""
+    """한 건짜리 알림에는 알림 끄기와 완료 버튼(앞으로 마감 알림이 더 갈 일정만), 상세 일정 보기를 붙인다. 여러 건을 묶은 알림에는 상세 일정 보기 하나만 붙인다."""
     rows = []
-    for number, notice in enumerate(notices, start=1):
-        if len(notices) == 1:
-            number = 0
+    if len(notices) == 1:
+        notice = notices[0]
         if timing != "D1" and alert_date(notice) and alert_date(notice) > today():
-            rows.append([mark_button(kind, notice.id, number) for kind in MARK_LABELS])
-        if WEB_URL:
-            rows.append([detail_button(notice.id, number)])
+            rows.append([mark_button(kind, notice.id, 0) for kind in MARK_LABELS])
+    rows += detail_keyboard(notices)
     return InlineKeyboardMarkup(rows) if rows else None
 
 
@@ -151,7 +149,7 @@ def format_open(notices: list[Notice], total: int, categories: list[str]) -> str
             days_left = ((notice.deadline or notice.start_date) - today()).days
             lines.append(f"{schedule_text(notice)} ({f'D-{days_left}' if days_left else '오늘'})")
     if WEB_URL:
-        lines += ["", "번호 버튼을 누르면 웹 화면에서 자세히 볼 수 있어요."]
+        lines += ["", "아래 버튼을 누르면 웹 화면에서 자세히 볼 수 있어요."]
     return "\n".join(lines)
 
 
@@ -183,15 +181,7 @@ async def send_open_notices(bot: Bot, chat_id: int) -> None:
         notices.sort(key=lambda n: (n.deadline or n.start_date or date.max, -n.posted_at.toordinal()))
         shown = notices[:BUNDLE_SIZE]
         message = format_open(shown, len(notices), categories)
-        rows = []
-        if WEB_URL:
-            buttons = [
-                InlineKeyboardButton(f"🔎 {number}번", url=f"{WEB_URL}/?n={notice.id}")
-                for number, notice in enumerate(shown, start=1)
-            ]
-            rows = [buttons[i : i + OPEN_BUTTONS_PER_ROW] for i in range(0, len(buttons), OPEN_BUTTONS_PER_ROW)]
-            if len(notices) > len(shown):
-                rows.append([InlineKeyboardButton("🌐 웹 화면에서 모두 보기", url=WEB_URL)])
+        rows = detail_keyboard(shown)
     await bot.send_message(chat_id, message, reply_markup=InlineKeyboardMarkup(rows) if rows else None)
 
 

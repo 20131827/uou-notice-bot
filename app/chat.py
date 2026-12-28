@@ -68,23 +68,25 @@ def chat_allowed() -> bool:
 
 def ask_llm(prompt: str) -> str:
     """질문 글을 학교 LLM 서버에 보내고 답을 받는다."""
-    response = httpx.post(
-        f"{LLM_BASE_URL}/chat/completions",
-        headers={"Authorization": f"Bearer {LLM_API_KEY}"},
-        json={
-            "model": LLM_MODEL,
-            "temperature": 0.2,
-            # 이 모델은 답을 쓰기 전에 생각한 글도 출력 길이에 들어간다. 넉넉하지 않으면 답이 비어서 온다.
-            "max_tokens": 4000,
-            "messages": [{"role": "user", "content": prompt}],
-        },
-        timeout=60,
-    )
-    response.raise_for_status()
-    text = response.json()["choices"][0]["message"]["content"]
-    if not text:
-        raise ValueError("답이 비어 있습니다.")
-    return text
+    # 이 모델은 가끔 생각만 길게 하다가 답 없이 끝난다. 그때는 한 번만 더 묻는다.
+    for _ in range(2):
+        response = httpx.post(
+            f"{LLM_BASE_URL}/chat/completions",
+            headers={"Authorization": f"Bearer {LLM_API_KEY}"},
+            json={
+                "model": LLM_MODEL,
+                "temperature": 0.2,
+                # 이 모델은 답을 쓰기 전에 생각한 글도 출력 길이에 들어간다. 넉넉하지 않으면 답이 비어서 온다.
+                "max_tokens": 4000,
+                "messages": [{"role": "user", "content": prompt}],
+            },
+            timeout=60,
+        )
+        response.raise_for_status()
+        text = response.json()["choices"][0]["message"]["content"]
+        if text:
+            return text
+    raise ValueError("답이 비어 있습니다.")
 
 
 def mask(text: str) -> str:

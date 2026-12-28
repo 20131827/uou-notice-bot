@@ -16,7 +16,7 @@ from telegram.ext import (
     filters,
 )
 
-from app.chat import answer, chat_allowed
+from app.chat import answer, chat_allowed, rs_material
 from app.config import CATEGORIES, DEMO_TODAY, TELEGRAM_BOT_TOKEN, WEB_URL, setup_logging, today
 from app.models import Base, NoticeMark, PausedChat, Session, Subscription, engine
 from app.notifier import mark_button, send_deadline_notices, send_open_notices
@@ -25,7 +25,8 @@ GUIDE = (
     "UOU! 찾아줘 알려줘 챙겨줘 알림봇이에요.\n"
     "관심 분야를 눌러 선택하거나 해제해 주세요. 선택한 분야의 새 공지와 마감 일정을 알려 드릴게요.\n"
     "이미 올라온 공지는 아래 \"지금 접수 중인 공지 받기\"로 한 번에 받아 볼 수 있어요.\n"
-    "궁금한 일정은 이 대화창에 그냥 물어보세요. 예: 수강신청 언제야?"
+    "궁금한 일정은 이 대화창에 그냥 물어보세요. 예: 수강신청 언제야?\n"
+    "연구비 사용 기준도 물어볼 수 있어요. 예: 회의할 때 커피 사도 돼요?"
 )
 # 질문 하나의 최대 글자 수다. 넘는 부분은 잘라 낸다.
 QUESTION_LENGTH = 500
@@ -230,6 +231,8 @@ def main() -> None:
         logging.warning(
             "DEMO_TODAY 때문에 오늘을 %s로 고정해 실행합니다. 시연이 끝나면 .env에서 비우세요.", today()
         )
+    # 연구비 안내 자료를 미리 읽는다. 자료 파일의 모양이 바뀌어 읽지 못하면 여기서 바로 알 수 있다.
+    logging.info("연구비 안내 자료를 읽었습니다. (원문 %s조각)", len(rs_material()[1]))
     application = Application.builder().token(TELEGRAM_BOT_TOKEN).build()
     application.add_handler(CommandHandler("start", start))
     # 버튼에 담긴 값의 모양으로 구분한다. 맞는 것이 없으면 분야 버튼이다.

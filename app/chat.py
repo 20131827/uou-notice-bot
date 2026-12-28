@@ -1,10 +1,13 @@
-# 학생 질문에 공지를 근거로 답하는 챗봇 모듈. 텔레그램 봇이 쓰고, 웹 화면의 대화도 같은 LLM 호출을 쓴다
+# 학생 질문에 공지와 연구비 안내 자료를 근거로 답하는 챗봇 모듈. 텔레그램 봇이 쓰고, 웹 화면의 대화도 같은 LLM 호출을 쓴다
 import json
+import math
 import re
 import threading
 import time
 from collections import deque
 from datetime import date, timedelta
+from functools import cache
+from pathlib import Path
 
 import httpx
 from sqlalchemy import select
@@ -52,6 +55,53 @@ RULES = """규칙:
 - 일정의 시작일이나 마감일을 말할 때만 목록에 적힌 대로 "3월 5일(금), 12일 남음"처럼 요일과 남은 날수를 함께 알려 준다. 요일과 남은 날수를 직접 계산하지 않는다.
 - 이름, 학번, 성적을 묻지 않는다.
 - 마지막 줄에 관련 항목 id를 최대 3개 [[id,id]] 형식으로 쓴다. 없으면 [[]]. 인사나 감사처럼 일정을 묻지 않은 말에는 [[]]."""
+
+# 아래는 연구비 안내다. 웹 화면이 쓰는 자료 파일을 그대로 읽어서 웹 화면과 텔레그램이 같은 자료로 답한다.
+RS_DIR = Path(__file__).resolve().parent.parent / "web"
+# 질문 글에 붙이는 원문 조각 수다.
+RS_HITS = 7
+# 연구비 질문인지 알아보는 낱말, 원문을 찾을 때 빼는 말, 함께 찾는 말이다. 웹 화면(web/rs.js)의 IS, STOP, find와 같다.
+RS_QUESTION = re.compile(
+    r"연구비|기여도|직접비|간접비|연구개발(비|과제|기관)|위탁연구|보안수당|연구윤리|참여제한|제재부가금|비목|활동비|활용비|카드\s*(사용\s*)?내역|생성형|챗\s*gpt|chat\s*gpt|기프티콘|상품권|일용직|자문료|전문가\s*활용|저작권료|학생\s*연구(자|원)|3책\s*5공|결재선|청구일|카드\s*결제일|게재료|연구실|실험실|회의|회식|법카|법인\s*카드|과제비|써도|사도\s*(돼|되)|증빙|출장|여비|복명서|회의비|야근|특근|식대|연구\s*카드|rnd|r&d|세금계산서|시약|재료비|장비|중앙구매|검수|영수증|연구수당|학생인건비|인건비|유윈|uwin(?!s)|산학협력단|학회|연구노트|불인정|혁신법|연구책임자|참여연구|과제\s*(비|예산|기간)|팝업",
+    re.IGNORECASE,
+)
+RS_STOP = re.compile(r"(어떻게|어디서|얼마나|무엇|뭐|해요|하나요|인가요|돼요|되나요|될까요|가능한가요|가능|알려줘|알려주세요|궁금|있어요|연구비로|연구비|써도|사도|해도|넣어야|해야)")
+RS_EXTRA = [
+    (r"밥|점심|저녁|커피|간식", " 식비 식대"),
+    (r"노트북|컴퓨터|아이패드|태블릿", " 사무용 기기 범용 기자재"),
+    (r"gpt|제미나이|클로드|생성형", " 유료 생성형 AI 활용 소프트웨어 활용비"),
+    (r"알바|아르바이트", " 근로소득 있는 학생연구자"),
+    (r"군대|훈련소|예비군", " 군사훈련 기간 학생인건비"),
+    (r"대학원.*(진학|입학)|졸업", " 상급 학교 진학 학생인건비 지급"),
+]
+# 웹 화면(web/rs.js)의 context가 보내는 규칙과 같은 내용이다. 텔레그램에는 이어서 볼 버튼이 없어서 그 문장만 뺐다.
+RS_RULES = """<연구비규칙>
+질문이 연구비, 증빙, 출장, 연구과제에 관한 것이면 아래 <핵심정리>와 <원문>만 근거로 답한다.
+- 내용이 서로 다르면 <핵심정리>, 연구비관리지침(2026.6.), 한국연구재단 사례집(2026.6.), 혁신법 매뉴얼(2026.4.), 정산 백서(2025) 순서로 앞의 것을 따른다.
+- 회의 식비는 2026.5.6. 개정으로 사전 결재나 품의가 필요 없다. 그 과제 참여연구자끼리만 한 회의에는 쓸 수 없다. 원문에 다른 말이 있으면 개정 전 기준이다.
+- 사례집과 백서는 한국연구재단 과제 기준이고 기업(영리기관), 정부출연기관 기준이 섞여 있다. 울산대는 대학(비영리기관)이므로 대학 기준만 답한다.
+- 답은 아래 모양으로만 쓴다. 앞의 1~3문장 규칙보다 이 모양이 먼저다. 제목 줄은 대괄호까지 그대로 쓰고, 쓸 내용이 없는 제목은 통째로 뺀다.
+물어본 것에 대한 답을 한두 문장으로. 옆자리 선배가 말해 주듯 자연스러운 구어체 해요체
+[신청 방법]
+1. 방법을 물었을 때만 쓴다. 한 줄에 한 단계, 최대 5줄
+[증빙 서류]
+- 한 줄에 서류 하나. 이름만 쓴다
+[안내사항]
+- 한도, 기한, 안 되는 경우처럼 꼭 알아야 할 것만 최대 3줄
+근거: 이름과 조항이나 쪽수
+- 써도 되는지 묻는 질문은 "네, 쓸 수 있어요.", "아니요, 그건 안 돼요.", "조건이 맞으면 쓸 수 있어요.", "그건 자료에 없는 내용이에요." 중 하나로 시작하고, 쓸 수 있으면 [증빙 서류]를 꼭 넣는다.
+- 같은 내용을 두 번 쓰지 않는다. "과제와 직접 관련된 용도인지 확인해요"처럼 당연한 말을 안내사항에 늘어놓지 않는다.
+- 연구비 질문에는 <핵심정리>와 <원문>에 적힌 내용만 쓴다. 네가 원래 알고 있는 지식, 일반 상식, 다른 학교나 기관의 기준, 인터넷에 있는 내용으로 답을 채우지 않는다. 금액, 서류, 메뉴, 절차를 지어내지 않는다. 적혀 있지 않은 것은 추측하지 말고 "그건 자료에 없는 내용이에요."라고 답한 뒤 확인 문장을 쓴다. 자료에 없는 부서나 팀 이름을 쓰지 않는다.
+- 담당자 확인을 안내할 때는 항상 이 문장을 그대로 쓴다: 과제 담당자(산학협력단)에게 먼저 확인해주세요.
+- 근거는 그 답에 직접 해당하는 것만 최대 2개 쓴다. <핵심정리>의 근거를 통째로 옮기지 않는다. 근거로 쓸 수 있는 이름은 혁신법 매뉴얼, 연구비관리지침, 여비지침뿐이다. 혁신법에는 "혁신법 연구개발비 사용 기준 제25조"처럼 하위 기준과 시행령도 포함한다. 사례집과 백서는 이름을 쓰지 말고 그 안에 적힌 관련 조항을 쓴다. 적을 조항이 없으면 근거 줄을 쓰지 않는다.
+- 모든 단과대학 학생이 본다. 결재선, 결재자, 수신자는 원문에 있어도 답에 쓰지 않는다. 물어보면 단과대학마다 다르다고 하고 확인 문장만 쓴다.
+- 학회 등록비는 국내와 해외 모두 결제 전에 출장신청 결재가 끝나야 한다. 다르게 적힌 원문이 있어도 이 기준으로 답한다.
+- 연구원 임용, 채용, 재계약, 사직 절차는 안내하지 않는다.
+- 사무용품과 소모품 증빙에도 견적서는 필수다. 원문의 목록에 견적서가 없어도 이 기준으로 답한다.
+- 연구재료비 검수확인서는 도장이 아니라 자필서명이어야 하고, 금액은 부가세를 포함해 적는다.
+- 연구재료비 증빙에 물품 사진은 이제 내지 않는다.
+- 연구비카드 사용 내역 신청 마감일과 청구일, 결제일, 출금일 날짜는 쓰지 않는다. 물어보면 카드마다 다르다고 하고 확인 문장만 쓴다.
+</연구비규칙>"""
 
 
 def chat_allowed() -> bool:
@@ -139,6 +189,102 @@ def word_hits(question: str, notices: list[Notice]) -> list[Notice]:
     return [n for _, n in scored[:HIT_LIMIT]]
 
 
+def grams(text: str) -> list[str]:
+    """글자를 두 자씩 겹쳐 자른다. 띄어쓰기나 조사가 달라도 원문을 찾기 위해서다."""
+    text = re.sub(r"[^0-9a-z가-힣]", "", text.lower())
+    return list(dict.fromkeys(text[i : i + 2] for i in range(len(text) - 1)))
+
+
+def rs_text(entry: dict) -> str:
+    """정리해 둔 안내 하나를 글로 푼다. 웹 화면(web/rs.js)의 text와 같다."""
+    parts = [
+        entry.get("t"),
+        entry.get("p"),
+        "메뉴: " + " > ".join(entry["m"]) if "m" in entry else None,
+        "\n".join(f"{i}. {x}" for i, x in enumerate(entry["o"], start=1)) if "o" in entry else None,
+        "\n".join("- " + x for x in entry["u"]) if "u" in entry else None,
+        "\n".join(
+            f"{g[0]}: {', '.join(g[1])}" + (f" (안내: {' '.join(g[2])})" if len(g) > 2 else "") for g in entry["g"]
+        )
+        if "g" in entry
+        else None,
+        "\n".join(f"{x[1]}: {' > '.join(x[2])}" for x in entry["x"]) if "x" in entry else None,
+        "증빙 서류: " + ", ".join(entry["v"]) if "v" in entry else None,
+        "주의: " + " ".join(entry["w"]) if "w" in entry else None,
+    ]
+    return "\n".join(part for part in parts if part)
+
+
+@cache
+def rs_material() -> tuple[str, list[dict], dict[str, int]]:
+    """연구비 안내의 정리본(web/rs.js의 E)과 원문 조각(web/rs.json)을 읽는다. 한 번만 읽는다."""
+    source = (RS_DIR / "rs.js").read_text(encoding="utf-8")
+    literal = source[source.index("const E={") + 8 : source.index("};\nE.evtrip") + 1]
+
+    def to_json(match: re.Match) -> str:
+        single, double, key = match.group(1, 2, 3)
+        if single is not None:
+            return '"' + single.replace("\\'", "'").replace('"', '\\"') + '"'
+        if double is not None:
+            return match.group(0)
+        # 질문을 알아보는 식(q)은 웹 화면에서 바로 가는 버튼에만 쓰므로 읽지 않는다.
+        return f'"{key}"' if key else "null"
+
+    # E는 JS로 적혀 있다. 따옴표와 이름표를 JSON 모양으로 바꿔 읽는다.
+    entries = json.loads(
+        re.sub(
+            r"""'((?:\\.|[^'\\])*)'|"((?:\\.|[^"\\])*)"|(?<=q:)/(?:\\.|[^/\\\n])+/[a-z]*|([A-Za-z_]\w*)(?=:)""",
+            to_json,
+            literal,
+        )
+    )
+    core = "\n\n".join(
+        f"[{key}] {rs_text(entry)}" + (f"\n근거: {entry['s']}" if "s" in entry else "")
+        for key, entry in entries.items()
+        if key not in ("menu", "pay")
+    )
+    chunks = json.loads((RS_DIR / "rs.json").read_text(encoding="utf-8"))
+    counts: dict[str, int] = {}
+    for chunk in chunks:
+        chunk["g"] = set(grams(chunk["s"] + chunk["t"]))
+        for gram in chunk["g"]:
+            counts[gram] = counts.get(gram, 0) + 1
+    return core, chunks, counts
+
+
+def rs_find(question: str) -> list[dict]:
+    """질문과 글자가 많이 겹치는 원문 조각을 찾는다. 드문 글자일수록 점수가 높다. 웹 화면(web/rs.js)의 find와 같다."""
+    _, chunks, counts = rs_material()
+    extra = "".join(words for pattern, words in RS_EXTRA if re.search(pattern, question, re.IGNORECASE))
+    wanted = grams(RS_STOP.sub(" ", question) + extra)
+    scored = []
+    for chunk in chunks:
+        score = 0.0
+        for gram in wanted:
+            if gram in chunk["g"]:
+                score += math.log(1 + len(chunks) / counts[gram])
+        if score:
+            source = chunk["s"]
+            # 긴 조각이 유리하지 않게 길이로 나누고, 본교 지침과 사례집의 문답을 먼저 본다.
+            if source.startswith("연구비"):
+                weight = 1.25
+            elif re.search("사례집.* Q", source):
+                weight = 1.15
+            else:
+                weight = 0.85 if "백서" in source else 1
+            scored.append((score / (1 + math.log(1 + len(chunk["t"]) / 600)) * weight, chunk))
+    scored.sort(key=lambda pair: pair[0], reverse=True)
+    return [chunk for _, chunk in scored[:RS_HITS]]
+
+
+def research_context(question: str) -> str:
+    """연구비에 관한 질문이면 규칙, 정리본, 찾은 원문을 질문 글에 붙일 수 있게 준다. 아니면 빈 글이다."""
+    if not RS_QUESTION.search(question):
+        return ""
+    originals = "\n\n".join(f"[{chunk['s']}]\n{chunk['t']}" for chunk in rs_find(question))
+    return f"{RS_RULES}\n<핵심정리>{rs_material()[0]}</핵심정리>\n<원문>{originals}</원문>\n"
+
+
 def describe(notice: Notice) -> dict:
     categories = [c for c in CATEGORIES if c in {row.category for row in notice.categories}]
     target = notice.target or "대상은 공지 본문에서 확인 필요"
@@ -176,6 +322,7 @@ def build_prompt(question: str, notices: list[Notice]) -> str:
     return (
         f"너는 울산대 학생 공지 도우미다. 오늘은 {today()} {WEEKDAYS[today().weekday()]}요일.\n"
         f"{RULES}\n"
+        f"{research_context(question)}"
         f"<목록>{json.dumps(current, ensure_ascii=False)}</목록>\n"
         f"<지난공지>{json.dumps(past, ensure_ascii=False)}</지난공지>\n"
         f"<연락처>{json.dumps(CONTACTS, ensure_ascii=False)}</연락처>\n"

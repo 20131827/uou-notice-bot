@@ -79,6 +79,16 @@ docker compose up -d --wait
 .\.venv\Scripts\python.exe -m app.collector data/api_home.json
 ```
 
+- 장학 공고는 실제 공고로 채웁니다. `data/scholarships_2027_1.json`에는 2026-12-28에 확인한 실제 장학 공고 24건(국가장학금, 교내 전공 장학, 재단 장학)이 들어 있습니다. 한국장학재단, 울산대, 각 재단의 공고와 첨부를 항목별로 다시 정리한 것이고, 마감일과 원문 주소가 함께 들어 있어 알림과 화면에 "원문 보기"가 붙습니다. 본문 끝에는 확인일과 "신청 전에 원문을 꼭 확인하세요"를 적었습니다.
+
+```powershell
+.\.venv\Scripts\python.exe -m app.collector data/scholarships_2027_1.json
+```
+
+- 이 공고들은 게시한 지 3일이 넘어 새 공지 알림은 가지 않고, 마감 D-7·D-1 알림과 봇의 "지금 접수 중인 공지 받기"로 나갑니다. 넣은 날이 어떤 공고의 D-7이나 D-1이면 그 알림은 바로 갑니다.
+- 재단 원문을 확인하지 못한 공고(OK배정장학재단)와 다른 대학 게시판에서 확인한 공고(조준장학재단)는 본문 맨 위에 그 사실을 적었습니다.
+- 학교 LLM 서버의 응답이 20초를 넘기면 그 공지는 키워드 규칙으로 분류되고 "확인 필요"로 표시됩니다.
+
 ### 4. 시연
 
 시연용 공지 7건은 파일을 지정해 한 건씩 보냅니다. 게시일은 수집한 날짜로 들어가므로 몇 초 안에 알림이 도착합니다. 봇에서 해당 분야를 먼저 선택해 둡니다.
@@ -131,6 +141,7 @@ docker compose up -d --wait
 | `data/sample_notices.json` | 기본 더미 공지 10건 |
 | `data/api_uwin.json`, `data/api_home.json` | 학교 API 응답과 같은 형식으로 만든 공지 (UWIN 23건, 홈페이지 21건, 그중 받는 게시판의 공지 40건) |
 | `data/demo_1.json` ~ `demo_7.json` | 시연 때 한 건씩 보내는 더미 공지 |
+| `data/scholarships_2027_1.json` | 2026-12-28에 확인한 실제 장학 공고 24건 (원문을 항목별로 다시 정리, 마감일과 원문 주소 포함) |
 | `data/ntis_sample.json` | NTIS에서 2026-12-28에 받아 둔 국가연구개발 공고 102건 (접수중과 접수예정) |
 | `docker-compose.yml` | PostgreSQL 실행 설정 |
 | `app/config.py` | `.env` 설정, 분야 목록, 로그 설정 |

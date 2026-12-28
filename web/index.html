@@ -588,6 +588,11 @@ const STU=[
 {n:'2학년 J',d:'모든 값이 기준에 딱 맞음',one:'선정',st:'재학',y:2,col:'사회대학',gpa:3.5,cr:12,cg:3.4,cc:52,pg:3.45,pcr:15,co:1,mi:100,inc:'나',home:'울산',en:750},
 {n:'3학년 K',d:'학적과 성적만 동기화',st:'재학',y:3,col:'IT융합대학',gpa:3.55,cr:15,cg:3.3,cc:88,pg:3.4,pcr:16,co:1,mi:90,inc:'다',home:null,en:null,con:{base:1,score:1}},
 {n:'2학년 L',d:'편입생, 이전 대학 성적 미등록',st:'재학',y:2,col:'자연대학',gpa:3.6,cr:15,cg:null,cc:null,co:0,mi:0,inc:'다',home:'울산',en:800}];
+// 시연용 학생 3명: 고루 채운 학생, 상담만 남은 학생, 성적이 낮아 대부분 안 되는 학생. 내 장학의 가상 학생 목록 맨 위에 나온다. 직원용 시뮬레이션은 위의 12명만 쓴다
+const DEMO=[
+{n:'2학년 M',d:'사회·복지학, 조건을 고루 채움',st:'재학',y:2,col:'사회대학',gpa:4.1,cr:15,cg:3.8,cc:52,pg:3.8,pcr:16,co:2,mi:120,inc:'나',home:'울산',en:800},
+{n:'3학년 N',d:'IT융합, 지도교수 상담만 남음',st:'재학',y:3,col:'IT융합대학',gpa:3.62,cr:15,cg:3.41,cc:88,pg:3.55,pcr:17,co:0,mi:120,inc:'라',home:null,en:780},
+{n:'3학년 O',d:'평점 1.98, 9학점 이수',st:'재학',y:3,col:'디자인대학',gpa:1.98,cr:9,cg:2.4,cc:88,pg:2.1,pcr:12,co:0,mi:0,inc:'다',home:'울산',en:null}],WHO=[...STU,...DEMO];
 const T0=iso(new Date()),off=n=>plus(T0,n),GR0='2026-12-28',SR0='2027-01-20',GR=T0<=GR0?GR0:off(6),SR=T0<=SR0?SR0:off(29),wk=s=>{if(s.endsWith('-01-01'))s=plus(s,1);const g=D(s).getDay();return g===6?plus(s,2):g===0?plus(s,1):s};
 const full=s=>{const d=D(s);return`${d.getFullYear()}. ${d.getMonth()+1}. ${d.getDate()}.(${W[d.getDay()]})`};
 // GR 정규학기 성적 발표일, SR 계절학기 성적 발표일. 시뮬레이션은 언제 열어도 돌아가게 날짜를 밀고, 실제 공고는 GR0·SR0 그대로 쓴다. gb: 평점 기준(직전/누적), 없으면 공지에 안 적힌 경우
@@ -644,7 +649,7 @@ const CON=[['base','학적','지금 상태, 학년, 단과대학'],['score','성
 const GRP={base:['st','y','col','fo'],score:['gpa','cr','cg','cc','pg','pcr','ws'],act:['co','mi','en'],inc:['inc'],apply:['full','one']},BLANK=Object.fromEntries([...Object.values(GRP).flat(),'home'].map(k=>[k,null]));
 const self=()=>S.sc.m==='self',CN=()=>S.sc.con||{},psh=()=>S.on&&S.f.includes('장학')&&S.sc.con?.push;
 // ov: 학생이 직접 고친 값
-const P=()=>{const c=S.sc.con;if(!c||self())return{...BLANK,...(c?S.sc.v:{}),self:1,at:S.sc.at};const p={...(STU[S.sc.who]||STU[0])};for(const k in GRP)if(!c[k])for(const x of GRP[k])p[x]=null;return{...p,...S.sc.v,ov:S.sc.v}},SIM={sim:1};
+const P=()=>{const c=S.sc.con;if(!c||self())return{...BLANK,...(c?S.sc.v:{}),self:1,at:S.sc.at};const p={...(WHO[S.sc.who]||STU[0])};for(const k in GRP)if(!c[k])for(const x of GRP[k])p[x]=null;return{...p,...S.sc.v,ov:S.sc.v}},SIM={sim:1};
 const hey=()=>self()||!CN().base?'':P().n+' 학생, ';
 const atLeast=(l,v,min,near,unit,why)=>v==null?{l,s:'ask',v:'확인할 값 없음'}:v>=min?{l,s:'ok',v:`${v}${unit}`}:min-v<=near+1e-9?{l,s:'gap',v:`${v}${unit}, ${+(min-v).toFixed(2)}${unit} 부족`,todo:why}:{l,s:'no',v:`${v}${unit}, 기준보다 많이 낮음`};
 const INC='가나다라마';
@@ -790,7 +795,7 @@ function form(){const b=$('sch'),on=S.sc.con,{pre,g}=fields(on?P():{...BLANK,sel
 function syncV(){const b=$('sch'),any=()=>CON.some(([k])=>pend[k]);b.replaceChildren(h('h2',{},'학교 정보 동기화'),h('p',{className:'sub'},'원하는 정보만 선택하십시오. 선택한 정보만 장학 조건 비교에 씁니다. 시연 화면이라 가상 학생 정보를 불러옵니다.'),
   h('div',{className:'agree'},...CON.map(([k,t,d])=>h('label',{className:'opt'},h('input',{type:'checkbox',id:'c-'+k,checked:!!pend[k],onchange:e=>{pend[k]=e.target.checked;$('agree').disabled=!any()}}),h('span',{},t,h('small',{},d))))),
   h('dl',{className:'terms'},...[['이용 목적','장학 조건 비교와 맞춤 안내'],['보유 기간','동의를 철회할 때까지. 철회하면 바로 삭제'],['거부할 권리','동의하지 않아도 장학 공지 보기와 직접 입력 가능'],['AI 전송','성적과 이름은 외부 AI로 보내지 않음. 정해진 규칙으로만 비교'],['안내 범위','선발을 보장하지 않음. 최종 자격은 담당 부서가 확인']].flatMap(([a,d])=>[h('dt',{},a),h('dd',{},d)])),
-  h('div',{className:'eb'},h('button',{on:()=>go2('')},'취소'),h('button',{className:'main',id:'agree',disabled:!any(),on:()=>{const c={push:1};for(const[k]of CON)if(pend[k])c[k]=1;S.sc=S.sc.con&&!self()?{...S.sc,con:c}:{con:c,who:0,v:{},ans:S.sc.ans};save();view='';draw();$('sch').scrollTop=0;toast('동기화 완료')}},'동의하고 동기화')),
+  h('div',{className:'eb'},h('button',{on:()=>go2('')},'취소'),h('button',{className:'main',id:'agree',disabled:!any(),on:()=>{const c={push:1};for(const[k]of CON)if(pend[k])c[k]=1;S.sc=S.sc.con&&!self()?{...S.sc,con:c}:{con:c,who:STU.length,v:{},ans:S.sc.ans};save();view='';draw();$('sch').scrollTop=0;toast('동기화 완료')}},'동의하고 동기화')),
   h('p',{className:'sub',style:'margin-top:12px'},'동의 문안은 시연용 초안입니다. 실제 운영 전에 개인정보보호 담당 부서의 검토가 필요합니다.'))}
 // 지금 비교에 쓰는 정보 한 줄 요약
 const mine2=()=>{const p=P(),pre=p.st!=='휴학'&&now()<GR0,A=S.sc.ans,g=pre?p.pg:p.gpa,c=pre?p.pcr:p.cr,i=A.inc??p.inc;return[SL[p.st],p.y&&p.y+'학년',p.col,p.fo&&'유학생',g!=null&&`직전 평점 ${g}`,c!=null&&`직전 ${c}학점`,p.cg!=null&&`누적 ${p.cg}`,p.co!=null&&`상담 ${p.co}회`,p.mi!=null&&`마일리지 ${p.mi}점`,p.en!=null&&`토익 ${p.en}`,i&&i!=='모름'&&i+' 구간',p.full&&'등록금 전액 지원'].filter(Boolean).join(' · ')||'입력한 정보 없음'};
@@ -803,7 +808,7 @@ function drawSch(){const c=S.sc.con,b=$('sch');if(view)return view==='sync'?sync
   h('section',{className:'gp all'},h('h3',{},'접수 중인 장학',h('b',{},String(l.length))),h('p',{className:'sub',style:'margin:-6px 0 12px'},SRC),...l.map(mcard)));return}
  b.replaceChildren(h('h2',{},'내 장학'),h('p',{className:'sub',style:'margin:0'},SRC),
   h('div',{className:'my'},h('b',{},self()?'직접 입력한 정보':'동기화한 학교 정보'),h('p',{},mine2()),h('div',{className:'eb'},h('button',{id:'w-form',on:()=>go2('form')},'정보 수정'),h('button',{id:'w-sync',on:()=>go2('sync')},self()?'학교 정보 동기화':'동기화 항목 변경'))),
-  self()?'':h('label',{className:'f',style:'margin:12px 0 4px;font-weight:500'},'가상 학생',h('select',{id:'who',onchange:e=>{S.sc.who=+e.target.value;S.sc.v={};S.sc.ans={};save();draw()}},...STU.map((x,i)=>h('option',{value:i,selected:S.sc.who===i},`${x.n} · ${x.d}`)))),
+  self()?'':h('label',{className:'f',style:'margin:12px 0 4px;font-weight:500'},'가상 학생',h('select',{id:'who',onchange:e=>{S.sc.who=+e.target.value;S.sc.v={};S.sc.ans={};save();draw()}},...[['시연용',DEMO,STU.length],['가상 학생 12명',STU,0]].map(([l,a,k])=>h('optgroup',{label:l},...a.map((x,i)=>h('option',{value:i+k,selected:S.sc.who===i+k},`${x.n} · ${x.d}`)))))),
   h('div',{className:'allr'},h('button',{id:'t-all','aria-pressed':String(!flt.size),on:()=>tog()},'전체 선택')),
   h('div',{className:'sum'+(flt.size?' on':''),role:'group','aria-label':'보고 싶은 장학 고르기'},...Object.keys(LB).map(k=>h('button',{id:'t-'+k,className:k,'aria-pressed':String(flt.has(k)),on:()=>tog(k)},h('b',{},G(k).length+'건'),LB[k]))),
   h('div',{className:'flt'},...Object.keys(ALLG).map(k=>h('button',{id:'c-'+k,'aria-pressed':String(flt.has(k)),on:()=>tog(k)},ALLG[k]))),

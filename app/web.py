@@ -1,4 +1,4 @@
-# 웹 화면에 공지 목록과 대화 답변을 내주고 web 폴더의 화면 파일을 보여 주는 웹 서버
+# 웹 화면에 공지 목록과 연구 공고, 대화 답변을 내주고 web 폴더의 화면 파일을 보여 주는 웹 서버
 import json
 import logging
 from functools import partial
@@ -10,7 +10,8 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from app.chat import ask_llm, chat_allowed
 from app.config import CATEGORIES, setup_logging, today
-from app.models import Base, Notice, Session, engine
+from app.models import Base, Notice, RndNotice, Session, engine
+from app.ntis import VIEW_URL
 
 logger = logging.getLogger(__name__)
 
@@ -46,13 +47,34 @@ def notices_json() -> bytes:
     return json.dumps({"today": today().isoformat(), "notices": items}, ensure_ascii=False).encode("utf-8")
 
 
+def rnd_json() -> bytes:
+    """수집기(app/ntis.py)가 넣은 NTIS 연구 공고를 웹 화면의 교외연구가 읽는 형식으로 담는다."""
+    with Session() as session:
+        notices = session.scalars(select(RndNotice)).all()
+    items = [
+        {
+            "id": f"r{notice.external_id}",
+            "t": notice.title,
+            "s": notice.start_date.isoformat() if notice.start_date else "",
+            "e": notice.deadline.isoformat() if notice.deadline else "",
+            "dept": notice.dept,
+            "u": f"{VIEW_URL}?roRndUid={notice.external_id}&flag=rndList",
+        }
+        for notice in notices
+    ]
+    # at은 NTIS를 마지막으로 확인한 시각이다.
+    at = max((notice.fetched_at for notice in notices), default=None)
+    return json.dumps({"at": at.isoformat() if at else "", "items": items}, ensure_ascii=False).encode("utf-8")
+
+
 class Handler(SimpleHTTPRequestHandler):
     def do_GET(self) -> None:
-        if self.path.split("?")[0] != "/api/notices":
+        make = {"/api/notices": notices_json, "/api/rnd": rnd_json}.get(self.path.split("?")[0])
+        if make is None:
             super().do_GET()
             return
         try:
-            status, body = 200, notices_json()
+            status, body = 200, make()
         except SQLAlchemyError as error:
             # 오류 내용에는 DB 접속 정보가 들어 있을 수 있어 종류만 남긴다.
             logger.error("공지 목록을 읽지 못했습니다. (%s)", type(error).__name__)

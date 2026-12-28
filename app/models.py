@@ -1,4 +1,4 @@
-# DB 연결과 테이블 7개를 정의하는 모듈
+# DB 연결과 테이블 8개를 정의하는 모듈
 from datetime import date, datetime
 
 from sqlalchemy import BigInteger, String, Text, UniqueConstraint, create_engine
@@ -69,6 +69,22 @@ class NoticeCategory(Base):
 
     notice_id: Mapped[int] = mapped_column("NOTICE_ID", primary_key=True)
     category: Mapped[str] = mapped_column("CATEGORY", String(10), primary_key=True)
+
+
+class RndNotice(Base):
+    """NTIS 국가연구개발 공고. 웹 화면의 교외연구에만 쓰고 텔레그램 알림은 보내지 않는다."""
+
+    __tablename__ = "RND_NOTICES"
+
+    id: Mapped[int] = mapped_column("ID", primary_key=True)
+    # NTIS가 공고마다 매긴 번호다.
+    external_id: Mapped[str] = mapped_column("EXTERNAL_ID", String(20), unique=True)
+    title: Mapped[str] = mapped_column("TITLE", Text)
+    dept: Mapped[str] = mapped_column("DEPT", String(100))
+    start_date: Mapped[date | None] = mapped_column("START_DATE")
+    deadline: Mapped[date | None] = mapped_column("DEADLINE")
+    # 수집할 때마다 고쳐 적는다. 가장 늦은 값이 화면의 "마지막 확인" 시각이다.
+    fetched_at: Mapped[datetime] = mapped_column("FETCHED_AT", default=datetime.now)
 
 
 class Subscription(Base):

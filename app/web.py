@@ -1,9 +1,6 @@
 # 웹 화면에 공지 목록과 대화 답변을 내주고 web 폴더의 화면 파일을 보여 주는 웹 서버
 import json
 import logging
-import threading
-import time
-from collections import deque
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
@@ -11,7 +8,8 @@ import httpx
 from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 
-from app.config import CATEGORIES, LLM_API_KEY, LLM_BASE_URL, LLM_MODEL, setup_logging, today
+from app.chat import ask_llm, chat_allowed
+from app.config import CATEGORIES, setup_logging, today
 from app.models import Base, Notice, Session, engine
 
 logger = logging.getLogger(__name__)
@@ -20,12 +18,8 @@ logger = logging.getLogger(__name__)
 HOST = "127.0.0.1"
 PORT = 8000
 WEB_DIR = "web"
-# 대화 요청 하나의 최대 크기(바이트)와, 1분 동안 받는 대화 요청 수다.
-# 터널로 외부에 열면 누구나 부를 수 있어서 학교 LLM 서버를 마구 쓰지 못하게 막는다.
+# 대화 요청 하나의 최대 크기(바이트)다. 횟수 제한은 app/chat.py에 있다.
 MAX_CHAT_BYTES = 200_000
-CHAT_PER_MINUTE = 30
-chat_times: deque[float] = deque()
-chat_lock = threading.Lock()
 
 
 def notices_json() -> bytes:
@@ -50,39 +44,6 @@ def notices_json() -> bytes:
         ]
     # today는 봇이 D-7, D-1을 세는 날짜다. 시연용 날짜를 쓰면 웹 화면도 같은 날짜로 맞출 수 있다.
     return json.dumps({"today": today().isoformat(), "notices": items}, ensure_ascii=False).encode("utf-8")
-
-
-def chat_allowed() -> bool:
-    """최근 1분 동안 받은 대화 요청이 한도 안이면 이번 요청을 세고 True를 준다."""
-    now = time.monotonic()
-    with chat_lock:
-        while chat_times and now - chat_times[0] > 60:
-            chat_times.popleft()
-        if len(chat_times) >= CHAT_PER_MINUTE:
-            return False
-        chat_times.append(now)
-        return True
-
-
-def ask_llm(prompt: str) -> str:
-    """웹 화면이 만든 질문 글을 학교 LLM 서버에 보내고 답을 받는다."""
-    response = httpx.post(
-        f"{LLM_BASE_URL}/chat/completions",
-        headers={"Authorization": f"Bearer {LLM_API_KEY}"},
-        json={
-            "model": LLM_MODEL,
-            "temperature": 0.2,
-            # 이 모델은 답을 쓰기 전에 생각한 글도 출력 길이에 들어간다. 넉넉하지 않으면 답이 비어서 온다.
-            "max_tokens": 4000,
-            "messages": [{"role": "user", "content": prompt}],
-        },
-        timeout=60,
-    )
-    response.raise_for_status()
-    text = response.json()["choices"][0]["message"]["content"]
-    if not text:
-        raise ValueError("답이 비어 있습니다.")
-    return text
 
 
 class Handler(SimpleHTTPRequestHandler):

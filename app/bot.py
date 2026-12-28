@@ -1,19 +1,35 @@
-# 텔레그램 봇을 실행해 분야 선택과 알림 끄기를 받고 마감 알림을 주기적으로 발송하는 모듈
+# 텔레그램 봇을 실행해 분야 선택과 알림 끄기를 받고, 학생 질문에 답하고, 마감 알림을 주기적으로 발송하는 모듈
+import asyncio
 import logging
 
+import httpx
 from sqlalchemy import select
 from telegram import InlineKeyboardButton, InlineKeyboardMarkup, Update
+from telegram.constants import ChatAction
 from telegram.error import InvalidToken
-from telegram.ext import Application, CallbackQueryHandler, CommandHandler, ContextTypes
+from telegram.ext import (
+    Application,
+    CallbackQueryHandler,
+    CommandHandler,
+    ContextTypes,
+    MessageHandler,
+    filters,
+)
 
-from app.config import CATEGORIES, DEMO_TODAY, TELEGRAM_BOT_TOKEN, setup_logging, today
+from app.chat import answer, chat_allowed
+from app.config import CATEGORIES, DEMO_TODAY, TELEGRAM_BOT_TOKEN, WEB_URL, setup_logging, today
 from app.models import Base, NoticeMark, PausedChat, Session, Subscription, engine
 from app.notifier import mark_button, send_deadline_notices
 
 GUIDE = (
     "UOU! 찾아줘 알려줘 챙겨줘 알림봇이에요.\n"
-    "관심 분야를 눌러 선택하거나 해제해 주세요. 선택한 분야의 새 공지와 마감 일정을 알려 드릴게요."
+    "관심 분야를 눌러 선택하거나 해제해 주세요. 선택한 분야의 새 공지와 마감 일정을 알려 드릴게요.\n"
+    "궁금한 일정은 이 대화창에 그냥 물어보세요. 예: 수강신청 언제야?"
 )
+# 질문 하나의 최대 글자 수다. 넘는 부분은 잘라 낸다.
+QUESTION_LENGTH = 500
+# 답 아래 버튼에 쓰는 공지 제목의 최대 글자 수다.
+BUTTON_TITLE_LENGTH = 30
 # 웹 화면에서 고른 분야를 링크로 넘겨받을 때 쓰는 코드다. 링크에는 한글을 넣을 수 없다.
 # 예: https://t.me/<봇 아이디>?start=scholarship_academic
 CATEGORY_CODES = {
@@ -168,6 +184,29 @@ async def on_mark_click(update: Update, context: ContextTypes.DEFAULT_TYPE) -> N
     )
 
 
+async def on_question(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    """학생이 쓴 질문에 공지를 근거로 답한다. 질문은 저장하지 않고 로그에도 남기지 않는다."""
+    if not chat_allowed():
+        await update.message.reply_text("지금 질문이 많아요. 잠시 뒤에 다시 물어봐 주세요.")
+        return
+    await update.effective_chat.send_action(ChatAction.TYPING)
+    try:
+        # LLM 호출이 끝날 때까지 다른 학생의 버튼과 알림이 멈추지 않게 따로 돌린다.
+        text, notices = await asyncio.to_thread(answer, update.message.text[:QUESTION_LENGTH])
+    except (httpx.HTTPError, LookupError, TypeError, ValueError) as error:
+        # 오류 내용에는 서버 주소가 들어 있을 수 있어 종류만 남긴다.
+        logging.warning("질문에 답하지 못했습니다. (%s)", type(error).__name__)
+        await update.message.reply_text("지금은 답을 만들지 못했어요. 잠시 뒤에 다시 물어봐 주세요.")
+        return
+    rows = []
+    if WEB_URL:
+        for notice_id, title in notices:
+            if len(title) > BUTTON_TITLE_LENGTH:
+                title = title[:BUTTON_TITLE_LENGTH] + "…"
+            rows.append([InlineKeyboardButton(f"🔎 {title}", url=f"{WEB_URL}/?n={notice_id}")])
+    await update.message.reply_text(text, reply_markup=InlineKeyboardMarkup(rows) if rows else None)
+
+
 async def deadline_job(context: ContextTypes.DEFAULT_TYPE) -> None:
     await send_deadline_notices(context.bot)
 
@@ -186,6 +225,10 @@ def main() -> None:
     application.add_handler(CallbackQueryHandler(on_pause_click, pattern="^PAUSE$"))
     application.add_handler(CallbackQueryHandler(on_mark_click, pattern=r"^(MUTE|DONE):\d+:\d+$"))
     application.add_handler(CallbackQueryHandler(on_category_click))
+    # 명령이 아닌 글은 질문으로 본다. 단체방에서는 답하지 않는다.
+    application.add_handler(
+        MessageHandler(filters.TEXT & ~filters.COMMAND & filters.ChatType.PRIVATE, on_question)
+    )
     # 새 공지 알림은 수집기가 수집 직후에 보낸다. 봇은 날짜에 따라 가는 마감 알림만 확인한다.
     # 발송 기록으로 중복을 막으므로, 봇이 꺼졌다 켜져도 그날 알림을 놓치지 않게 자주 확인한다.
     application.job_queue.run_repeating(deadline_job, interval=600, first=3)

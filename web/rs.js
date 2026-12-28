@@ -77,6 +77,7 @@ const FULL=`- 답은 아래 모양으로만 쓴다. 앞의 1~3문장 규칙보�
 근거: 이름과 조항이나 쪽수
 - 써도 되는지 묻는 질문은 "네, 쓸 수 있어요.", "아니요, 그건 안 돼요.", "조건이 맞으면 쓸 수 있어요.", "그건 자료에 없는 내용이에요." 중 하나로 시작하고, 쓸 수 있으면 [증빙 서류]를 꼭 넣는다.
 - 같은 내용을 두 번 쓰지 않는다. "과제와 직접 관련된 용도인지 확인해요"처럼 당연한 말을 안내사항에 늘어놓지 않는다.
+- [증빙 서류]의 서류 이름과 근거 줄은 문장이 아니므로 끝에 "요"를 붙이지 않는다. <핵심정리>의 okmeet 같은 id는 답의 문장과 근거 줄에 쓰지 않는다.
 `;
 const BRIEF=k=>`- 답 바로 밑에 [${k}] 화면이 참고로 그대로 보인다. 그러니 서류나 순서를 다시 나열하지 말고, 물어본 것에만 1~2문장으로 답한다.
 - 옆자리 선배가 친절하게 말해 주듯 자연스러운 구어체 해요체로 쓴다. 되는지, 필요한지 묻는 질문은 "네," 또는 "아니요,"로 시작한다. 예: "아니요, 사무용품도 견적서는 꼭 있어야 해요. 카드매출전표, 거래명세서, 물품 사진이랑 같이 챙겨 주세요."
@@ -106,7 +107,7 @@ ${k?BRIEF(k):FULL}- 연구비 질문에는 <핵심정리>와 <원문>에 적힌 
 const box=(h,t,l,hi,o)=>h('div',{className:'wn'},h('b',{},t),h(o?'ol':'ul',{},...l.map(x=>h('li',{},...(hi?hi(x):[x])))));
 // AI 답을 결론 / 신청 방법 / 증빙 서류 / 안내사항으로 나눠 그린다. 제목이 없는 답이면 null
 const ans=(t,h,hi)=>{if(!/\[(신청 방법|증빙 서류|안내사항)\]/.test(t))return null;let cur={t:'',l:[]},src='';const S=[cur];
- for(let x of t.replace(/\n\[[^\]\n]*$/,'').split('\n')){x=x.trim();if(!x)continue;const m=/^\[(신청 방법|증빙 서류|안내사항)\]\s*(.*)$/.exec(x);if(m){S.push(cur={t:m[1],l:m[2]?[m[2]]:[]});continue}if(/^근거\s*:/.test(x)){src=x;continue}cur.l.push(cur.t?x.replace(/^(-|·|•|\d+[.)])\s*/,''):x)}
+ for(let x of t.replace(/\n\[[^\]\n]*$/,'').split('\n')){x=x.trim();if(!x)continue;const m=/^\[(신청 방법|증빙 서류|안내사항)\]\s*(.*)$/.exec(x);if(m){S.push(cur={t:m[1],l:m[2]?[m[2]]:[]});continue}if(/^근거\s*:/.test(x)){const a=x.replace(/^근거\s*:/,'').split(',').map(s=>s.trim()).filter(s=>s&&!E[s.replace(/요$/,'')]);if(a.length)src='근거: '+a.join(', ');continue}cur.l.push(cur.t?x.replace(/^(-|·|•|\d+[.)])\s*/,''):x)}
  const p=S[0].l.join(' '),i=p.search(/[.!?]\s/),a=i<0?p:p.slice(0,i+1),b=i<0?'':p.slice(i+1).trim();
  return[h('div',{className:'rs'},h('b',{className:'rt1'},a),b?h('div',{},...hi(b)):null,...S.slice(1).filter(x=>x.l.length).map(x=>box(h,x.t,x.l,x.t==='증빙 서류'?null:hi,x.t==='신청 방법')),src?h('small',{className:'src'},src):null)]};
 const view=(id,h,hi,chip,m)=>{const e=E[id],typed=!!m?.q,ld=typed?m.a||lead(id):'',up=!typed&&id in UP?m?.h?.at(-1)||UP[id]:'',list=id==='ev'||id==='evact',pdf=!typed&&id in UP&&id!=='pay'&&id!=='evpdf'&&UP[id]!=='evpdf',n=(typed?!ASK.has(id):up&&!list&&id!=='pay')?e.n.filter(x=>x==='evbook'):e.n;

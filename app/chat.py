@@ -91,6 +91,7 @@ RS_RULES = """<연구비규칙>
 근거: 이름과 조항이나 쪽수
 - 써도 되는지 묻는 질문은 "네, 쓸 수 있어요.", "아니요, 그건 안 돼요.", "조건이 맞으면 쓸 수 있어요.", "그건 자료에 없는 내용이에요." 중 하나로 시작하고, 쓸 수 있으면 [증빙 서류]를 꼭 넣는다.
 - 같은 내용을 두 번 쓰지 않는다. "과제와 직접 관련된 용도인지 확인해요"처럼 당연한 말을 안내사항에 늘어놓지 않는다.
+- [증빙 서류]의 서류 이름과 근거 줄은 문장이 아니므로 끝에 "요"를 붙이지 않는다. <핵심정리>의 okmeet 같은 id는 답의 문장과 근거 줄에 쓰지 않는다.
 - 연구비 질문에는 <핵심정리>와 <원문>에 적힌 내용만 쓴다. 네가 원래 알고 있는 지식, 일반 상식, 다른 학교나 기관의 기준, 인터넷에 있는 내용으로 답을 채우지 않는다. 금액, 서류, 메뉴, 절차를 지어내지 않는다. 적혀 있지 않은 것은 추측하지 말고 "그건 자료에 없는 내용이에요."라고 답한 뒤 확인 문장을 쓴다. 자료에 없는 부서나 팀 이름을 쓰지 않는다.
 - 담당자 확인을 안내할 때는 항상 이 문장을 그대로 쓴다: 과제 담당자(산학협력단)에게 먼저 확인해주세요.
 - 근거는 그 답에 직접 해당하는 것만 최대 2개 쓴다. <핵심정리>의 근거를 통째로 옮기지 않는다. 근거로 쓸 수 있는 이름은 혁신법 매뉴얼, 연구비관리지침, 여비지침뿐이다. 혁신법에는 "혁신법 연구개발비 사용 기준 제25조"처럼 하위 기준과 시행령도 포함한다. 사례집과 백서는 이름을 쓰지 말고 그 안에 적힌 관련 조항을 쓴다. 적을 조항이 없으면 근거 줄을 쓰지 않는다.
@@ -285,6 +286,23 @@ def research_context(question: str) -> str:
     return f"{RS_RULES}\n<핵심정리>{rs_material()[0]}</핵심정리>\n<원문>{originals}</원문>\n"
 
 
+def tidy(text: str) -> str:
+    """줄 끝의 빈칸을 없애고, 답에 섞여 나온 정리본의 이름표(okmeet 등)를 지운다."""
+    keys = set(re.findall(r"^\[(\w+)\] ", rs_material()[0], re.MULTILINE))
+    text = re.sub(rf"\[({'|'.join(keys)})\] ?", "", text)
+    lines = []
+    for line in text.strip().splitlines():
+        line = line.rstrip()
+        if line.startswith("근거:"):
+            sources = [s.strip() for s in line[3:].split(",")]
+            sources = [s for s in sources if s and s.removesuffix("요") not in keys]
+            if not sources:
+                continue
+            line = "근거: " + ", ".join(sources)
+        lines.append(line)
+    return "\n".join(lines)
+
+
 def describe(notice: Notice) -> dict:
     categories = [c for c in CATEGORIES if c in {row.category for row in notice.categories}]
     target = notice.target or "대상은 공지 본문에서 확인 필요"
@@ -348,6 +366,6 @@ def answer(question: str) -> tuple[str, list[tuple[int, str]]]:
         by_id = {f"db{n.id}": n for n in notices}
         picked = [by_id[key.strip()] for key in tail.split("]")[0].split(",") if key.strip() in by_id]
         return (
-            text.strip() or "답을 만들지 못했어요. 다시 물어봐 주세요.",
+            tidy(text) or "답을 만들지 못했어요. 다시 물어봐 주세요.",
             [(n.id, n.title) for n in picked[:ANSWER_NOTICES]],
         )

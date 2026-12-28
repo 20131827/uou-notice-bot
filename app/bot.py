@@ -88,6 +88,10 @@ def rebuild_mark_keyboard(chat_id: int, keyboard: InlineKeyboardMarkup) -> Inlin
     for row in keyboard.inline_keyboard:
         buttons = []
         for button in row:
+            if button.callback_data is None:
+                # 상세 일정 보기처럼 주소만 여는 버튼은 그대로 둔다.
+                buttons.append(button)
+                continue
             kind, notice_id, number = button.callback_data.split(":")
             marked = (int(notice_id), kind) in marks
             buttons.append(mark_button(kind, int(notice_id), int(number), marked))

@@ -184,7 +184,7 @@ li.wait svg{stroke:var(--re)!important;stroke-width:2.4!important}.cs{display:gr
   <div class="grid" id="grid"></div><p class="sub" id="calnote"></p><div class="cards" id="list"></div>
 </section>
 <style>
-#ntc .nfl{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0 8px}#ntc .nfl button{min-height:36px;padding:4px 12px;border-radius:22px;font-size:14px;white-space:nowrap}#ntc .nfl button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--bg);font-weight:600}#ntc .card{padding-inline:0}#ntc .nb{white-space:pre-wrap;font-size:14px;color:var(--sub)}#ntc .acts a{display:inline-flex;align-items:center;min-height:44px;padding:6px 14px;border:1px solid var(--line);border-radius:12px;font-size:14px;text-decoration:none}#ntc .more{width:100%;margin-top:8px}#ntc .none{margin:16px 0 4px;padding:12px 16px;border-radius:14px;background:var(--soft);font-weight:500}
+#ntc .nfl{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0 8px}#ntc .nfl button{min-height:36px;padding:4px 12px;border-radius:22px;font-size:14px;white-space:nowrap}#ntc .nfl button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--bg);font-weight:600}#ntc .card{padding-inline:0}#ntc .card.from{outline:2px solid var(--key);outline-offset:4px;border-radius:12px;scroll-margin-top:12px}#ntc .nb{white-space:pre-wrap;font-size:14px;color:var(--sub)}#ntc .acts a{display:inline-flex;align-items:center;min-height:44px;padding:6px 14px;border:1px solid var(--line);border-radius:12px;font-size:14px;text-decoration:none}#ntc .more{width:100%;margin-top:8px}#ntc .none{margin:16px 0 4px;padding:12px 16px;border-radius:14px;background:var(--soft);font-weight:500}
 @container scr (max-width:899px){#ntc .card{padding-inline:16px}}
 /* 메뉴가 여섯 개라 좁은 휴대폰에서는 글자를 조금 줄인다 */
 @container scr (max-width:420px){nav button{font-size:12px;letter-spacing:-.03em;padding-inline:2px}}
@@ -505,16 +505,19 @@ function setRnd(v){const day=s=>/^\d{4}-\d\d-\d\d$/.test(s||'')?s:'',S1=x=>Strin
 function setDb(v){const day=s=>/^\d{4}-\d\d-\d\d$/.test(s||'')?s:'',S1=x=>String(x??'');if(!Array.isArray(v?.notices)){dbSt='fail';return drawNtc()}
   DBN=v.notices.filter(x=>x?.title&&day(x.posted_at)&&FIELDS[x.categories?.[0]]).map(x=>{const fs=x.categories.filter(f=>FIELDS[f]),f=fs[0],s=day(x.start_date),e=day(x.deadline);
     return{id:'db'+x.id,db:1,f,fs,t:S1(x.title),s:s||e,e:e||s,p:day(x.posted_at),key:f==='학사'?'start':'end',rv:!!x.needs_review,w:(x.target?S1(x.target):'대상은 공지 본문에서 확인 필요')+(x.needs_review?' · 자동으로 분류한 내용이라 확인 필요':''),c:S1(x.contact),body:S1(x.body).trim(),u:/^https?:\/\//.test(S1(x.url))?x.url:'',no:{}}});
-  dbSt='ok';draw();daily(1)}
+  dbSt='ok';draw();daily(1);openNotice()}
 // 공지 화면: DB에 수집한 공지를 최근 게시 순으로 보여 준다. 마감이 지난 공지도 함께 나온다
 function ncard(x){const k=kd(x),n=k?diff(k,now()):null,st=!k?'':x.e<now()?'종료':n>0?'D-'+n:n?'진행 중':'오늘',d=D(x.p),key='t'+x.id;
-  return h('article',{className:'card'},h('div',{className:'leaf'},(d.getMonth()+1)+'월',h('b',{},String(d.getDate())),'게시'),
+  return h('article',{className:'card',id:'n-'+x.id},h('div',{className:'leaf'},(d.getMonth()+1)+'월',h('b',{},String(d.getDate())),'게시'),
     h('div',{},h('small',{},fs(x).join(' · ')+(x.rv?' · 확인 필요':'')),
       h('div',{className:'hd'},h('h3',{},x.t),st?h('span',{className:'dd'+(st==='종료'?' off':n>=0&&n<=7?' hot':'')},st):null),
       k?h('p',{className:'when'},(x.s!==x.e?ko(x.s)+' ~ ':'')+ko(x.e)+(x.s!==x.e?'':x.key==='start'?' 시작':' 마감')):null,
       h('details',{open:seen.has(key),ontoggle:e=>seen[e.target.open?'add':'delete'](key)},h('summary',{},'대상과 본문'),h('p',{},'대상 ',x.w),h('p',{},'문의 ',...hi(x.c||'담당 부서 확인 필요')),
         h('p',{className:'nb'},x.body?x.body.slice(0,400)+(x.body.length>400?'…':''):'본문이 이미지로 올라온 공지예요. 원문에서 확인해 주세요.'),
         h('div',{className:'acts'},k&&n>0?h('button',{'aria-pressed':String(rcv(x)),on:()=>flipA(x)},rcv(x)?'알림 켜짐':'알림 받기'):null,k?h('button',{on:()=>toCal(k)},'일정에서 보기'):null,x.u?link(x.u,'원문 보기'):null))))}
+// 텔레그램 알림의 "상세 일정 보기"로 들어오면(주소의 ?n=공지번호) 공지 화면에서 그 공지를 펼쳐 보여 준다
+function openNotice(){const id='db'+new URLSearchParams(location.search).get('n'),i=DBN.findIndex(x=>x.id===id);if(i<0)return;
+  nf='전체';nn=Math.max(nn,Math.ceil((i+1)/30)*30);seen.add('t'+id);show('ntc');drawNtc();const el=$('n-'+id);el.classList.add('from');el.scrollIntoView({block:'start'});history.replaceState(null,'',location.pathname)}
 function drawNtc(){const b=$('ntc'),cnt=k=>k==='전체'?DBN.length:DBN.filter(x=>fs(x).includes(k)).length,l=DBN.filter(x=>nf==='전체'||fs(x).includes(nf));
   b.replaceChildren(h('h2',{},'학교 공지'),h('p',{className:'sub'},dbSt==='ok'?`수집한 공지 ${DBN.length}건을 최근 게시 순으로 보여 줍니다. 분야, 대상, 마감일은 AI가 공지에서 뽑았습니다.`:dbSt==='load'?'공지를 불러오는 중…':'공지를 불러오지 못했습니다. 공지 서버가 켜져 있는지 확인해 주십시오.'),
     dbSt==='ok'?h('div',{className:'nfl',role:'group','aria-label':'분야'},...['전체',...Object.keys(FIELDS)].map(k=>h('button',{'aria-pressed':String(nf===k),on:()=>{nf=k;nn=30;drawNtc();b.scrollTop=0}},`${k} ${cnt(k)}`))):null,

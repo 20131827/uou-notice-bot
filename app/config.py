@@ -18,6 +18,8 @@ DEMO_TODAY = os.getenv("DEMO_TODAY", "")
 OCR_BASE_URL = os.getenv("HACKATHON_BASE_URL", "").rstrip("/")
 OCR_API_KEY = os.getenv("HACKATHON_API_KEY", "")
 OCR_MODEL = os.getenv("OCR_MODEL", "olmocr-2-7b")
+# 알림의 "상세 일정 보기" 버튼이 여는 웹 화면 주소다. 비어 있으면 버튼을 붙이지 않는다.
+WEB_URL = os.getenv("WEB_URL", "").rstrip("/")
 # 학교 공지 API. 주소가 비어 있으면 수집기가 더미 공지 파일을 읽는다. 게시판마다 요청 코드와 키가 따로 있다.
 SCHOOL_API_URL = os.getenv("SCHOOL_API_URL", "")
 SCHOOL_API_UWIN_REQ_CODE = os.getenv("SCHOOL_API_UWIN_REQ_CODE", "")

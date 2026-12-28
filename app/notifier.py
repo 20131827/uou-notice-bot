@@ -7,7 +7,7 @@ from sqlalchemy.exc import IntegrityError
 from telegram import Bot, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.error import BadRequest, Forbidden, TelegramError
 
-from app.config import DEMO_TODAY, today
+from app.config import DEMO_TODAY, WEB_URL, today
 from app.models import (
     Notice,
     NoticeCategory,
@@ -31,6 +31,7 @@ MARK_LABELS = {
     "MUTE": ("🔕 알림 끄기", "🔔 알림 다시 켜기"),
     "DONE": ("⬜ 완료 표시", "✅ 완료했어요 (누르면 취소)"),
 }
+DETAIL_LABEL = "🔎 상세 일정 보기"
 
 
 def alert_date(notice: Notice) -> date | None:
@@ -115,16 +116,22 @@ def mark_button(kind: str, notice_id: int, number: int, marked: bool = False) ->
     return InlineKeyboardButton(label, callback_data=f"{kind}:{notice_id}:{number}")
 
 
+def detail_button(notice_id: int, number: int) -> InlineKeyboardButton:
+    """누르면 웹 화면에서 그 공지가 펼쳐져 열린다. 웹 화면이 주소의 n 값을 읽는다."""
+    label = f"{number}번 {DETAIL_LABEL}" if number else DETAIL_LABEL
+    return InlineKeyboardButton(label, url=f"{WEB_URL}/?n={notice_id}")
+
+
 def mark_keyboard(notices: list[Notice], timing: str) -> InlineKeyboardMarkup | None:
-    """앞으로 마감 알림이 더 갈 일정에만 알림 끄기와 완료 버튼을 붙인다."""
-    if timing == "D1":
-        return None
+    """앞으로 마감 알림이 더 갈 일정에만 알림 끄기와 완료 버튼을 붙인다. 웹 화면 주소가 있으면 상세 일정 보기도 붙인다."""
     rows = []
     for number, notice in enumerate(notices, start=1):
-        if alert_date(notice) and alert_date(notice) > today():
-            if len(notices) == 1:
-                number = 0
+        if len(notices) == 1:
+            number = 0
+        if timing != "D1" and alert_date(notice) and alert_date(notice) > today():
             rows.append([mark_button(kind, notice.id, number) for kind in MARK_LABELS])
+        if WEB_URL:
+            rows.append([detail_button(notice.id, number)])
     return InlineKeyboardMarkup(rows) if rows else None
 
 

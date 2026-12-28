@@ -91,7 +91,7 @@ async function context(q,k){const r=await find(q);return`<연구비규칙>
 - 사례집과 백서는 한국연구재단 과제 기준이고 기업(영리기관), 정부출연기관 기준이 섞여 있다. 울산대는 대학(비영리기관)이므로 대학 기준만 답한다.
 ${k?BRIEF(k):FULL}- 연구비 질문에는 <핵심정리>와 <원문>에 적힌 내용만 쓴다. 네가 원래 알고 있는 지식, 일반 상식, 다른 학교나 기관의 기준, 인터넷에 있는 내용으로 답을 채우지 않는다. 금액, 서류, 메뉴, 절차를 지어내지 않는다. 적혀 있지 않은 것은 추측하지 말고 "그건 자료에 없는 내용이에요."라고 답한 뒤 확인 문장을 쓴다. 자료에 없는 부서나 팀 이름을 쓰지 않는다.
 - 담당자 확인을 안내할 때는 항상 이 문장을 그대로 쓴다: 과제 담당자(산학협력단)에게 먼저 확인해주세요.
-- 근거는 그 답에 직접 해당하는 것만 최대 2개 쓴다. <핵심정리>의 근거를 통째로 옮기지 않는다. 근거로 쓸 수 있는 이름은 혁신법 매뉴얼, 연구비관리지침, 여비지침뿐이다. 혁신법에는 "혁신법 연구개발비 사용 기준 제25조"처럼 하위 기준과 시행령도 포함한다. 사례집과 백서는 이름을 쓰지 말고 그 안에 적힌 관련 조항을 쓴다. 적을 조항이 없으면 근거 줄을 쓰지 않는다.
+- 근거는 그 답에 직접 해당하는 것만 최대 2개 쓴다. <핵심정리>의 근거를 통째로 옮기지 않는다. 근거로 쓸 수 있는 이름은 혁신법 매뉴얼, 연구비관리지침, 여비지침뿐이다. 혁신법에는 "혁신법 연구개발비 사용 기준 제25조"처럼 하위 기준과 시행령도 포함한다. 사례집과 백서는 이름을 쓰지 말고 그 안에 적힌 관련 조항을 쓴다. 답의 문장에도 사례집, 백서라는 이름과 Q57 같은 문답 번호를 쓰지 않는다. 적을 조항이 없으면 근거 줄을 쓰지 않는다.
 - 모든 단과대학 학생이 본다. 결재선, 결재자, 수신자는 원문에 있어도 답에 쓰지 않는다. 물어보면 단과대학마다 다르다고 하고 확인 문장만 쓴다.
 - 학회 등록비는 국내와 해외 모두 결제 전에 출장신청 결재가 끝나야 한다. 다르게 적힌 원문이 있어도 이 기준으로 답한다.
 - 연구원 임용, 채용, 재계약, 사직 절차는 안내하지 않는다.
@@ -106,8 +106,13 @@ ${k?BRIEF(k):FULL}- 연구비 질문에는 <핵심정리>와 <원문>에 적힌 
 `}
 const box=(h,t,l,hi,o)=>h('div',{className:'wn'},h('b',{},t),h(o?'ol':'ul',{},...l.map(x=>h('li',{},...(hi?hi(x):[x])))));
 // AI 답을 결론 / 신청 방법 / 증빙 서류 / 안내사항으로 나눠 그린다. 제목이 없는 답이면 null
-const ans=(t,h,hi)=>{if(!/\[(신청 방법|증빙 서류|안내사항)\]/.test(t))return null;let cur={t:'',l:[]},src='';const S=[cur];
- for(let x of t.replace(/\n\[[^\]\n]*$/,'').split('\n')){x=x.trim();if(!x)continue;const m=/^\[(신청 방법|증빙 서류|안내사항)\]\s*(.*)$/.exec(x);if(m){S.push(cur={t:m[1],l:m[2]?[m[2]]:[]});continue}if(/^근거\s*:/.test(x)){const a=x.replace(/^근거\s*:/,'').split(',').map(s=>s.trim()).filter(s=>s&&!E[s.replace(/요$/,'')]);if(a.length)src='근거: '+a.join(', ');continue}cur.l.push(cur.t?x.replace(/^(-|·|•|\d+[.)])\s*/,''):x)}
+// 근거를 다듬는다. 문장 끝이나 괄호 안에 적힌 근거도 맨 아래 한 줄로 모으고, 근거로 쓰지 않기로 한 사례집·백서 이름과 정리본의 id는 지운다. "불가합니다요" 같은 말끝도 고친다. app/chat.py의 tidy와 같다
+const IDS=new RegExp('\\[('+Object.keys(E).join('|')+')\\] ?','g');
+const tidy=t=>{const a=[],put=s=>{for(let x of s.split(',')){x=x.trim().replace(/요$/,'');if(x&&!E[x]&&!/사례집|백서|^Q\d+$/.test(x)&&!a.includes(x))a.push(x)}return''};
+ t=t.replace(IDS,'').replace(/니다요/g,'니다').replace(/[ \t]*\(근거\s*:\s*((?:[^()\n]|\([^()\n]*\))*)\)/g,(_,s)=>put(s)).split('\n').map(x=>{const m=/^(.*?)[ \t]*근거\s*:(.*)$/.exec(x);return m?(put(m[2]),m[1].trim()?m[1].trimEnd():null):x.trimEnd()}).filter(x=>x!==null).join('\n').trim();
+ return a.length?t+'\n근거: '+a.join(', '):t};
+const ans=(t,h,hi)=>{t=tidy(t);if(!/\[(신청 방법|증빙 서류|안내사항)\]/.test(t))return null;let cur={t:'',l:[]},src='';const S=[cur];
+ for(let x of t.replace(/\n\[[^\]\n]*$/,'').split('\n')){x=x.trim();if(!x)continue;const m=/^\[(신청 방법|증빙 서류|안내사항)\]\s*(.*)$/.exec(x);if(m){S.push(cur={t:m[1],l:m[2]?[m[2]]:[]});continue}if(/^근거\s*:/.test(x)){src=x;continue}cur.l.push(cur.t?x.replace(/^(-|·|•|\d+[.)])\s*/,''):x)}
  const p=S[0].l.join(' '),i=p.search(/[.!?]\s/),a=i<0?p:p.slice(0,i+1),b=i<0?'':p.slice(i+1).trim();
  return[h('div',{className:'rs'},h('b',{className:'rt1'},a),b?h('div',{},...hi(b)):null,...S.slice(1).filter(x=>x.l.length).map(x=>box(h,x.t,x.l,x.t==='증빙 서류'?null:hi,x.t==='신청 방법')),src?h('small',{className:'src'},src):null)]};
 const view=(id,h,hi,chip,m)=>{const e=E[id],typed=!!m?.q,ld=typed?m.a||lead(id):'',up=!typed&&id in UP?m?.h?.at(-1)||UP[id]:'',list=id==='ev'||id==='evact',pdf=!typed&&id in UP&&id!=='pay'&&id!=='evpdf'&&UP[id]!=='evpdf',n=(typed?!ASK.has(id):up&&!list&&id!=='pay')?e.n.filter(x=>x==='evbook'):e.n;
@@ -118,4 +123,4 @@ const view=(id,h,hi,chip,m)=>{const e=E[id],typed=!!m?.q,ld=typed?m.a||lead(id):
  e.o?h('ol',{},...e.o.map(x=>h('li',{},x))):null,e.u?h('ul',{},...e.u.map(x=>h('li',{},x))):null,
  ...(e.x||[]).map(([a,b,c,d,l])=>h('div',{className:'wn'},h('b',{},a),h('small',{style:'display:block'},b),h('div',{style:'margin:5px 0 0;line-height:1.6'},c.join(' › ')),h('div',{className:'pl',style:'margin-top:8px'},chip(d,m,l)))),...(e.g||[]).map(([a,b,c])=>{const x=box(h,a,b);if(c)x.append(h('div',{style:'margin-top:8px;padding-top:7px;border-top:1px solid var(--line)'},h('b',{},'안내사항'),h('ul',{},...c.map(y=>h('li',{},y)))));return x}),e.v?box(h,'증빙 서류',e.v):null,e.w?box(h,'안내사항',e.w,hi):null,e.a?h('div',{style:'margin-top:8px'},e.a):null,
  e.s?h('small',{className:'src'},'근거: '+e.s):null,n.length?h('div',{className:'pl'},...n.map(x=>chip(x,m))):null)};
-return{E,is:q=>IS.test(q)||!!name(q),quick,best,text,context,find,view,ans,nav,solo}})();
+return{E,is:q=>IS.test(q)||!!name(q),quick,best,text,context,find,view,ans,nav,solo,tidy}})();

@@ -94,7 +94,7 @@ RS_RULES = """<연구비규칙>
 - [증빙 서류]의 서류 이름과 근거 줄은 문장이 아니므로 끝에 "요"를 붙이지 않는다. <핵심정리>의 okmeet 같은 id는 답의 문장과 근거 줄에 쓰지 않는다.
 - 연구비 질문에는 <핵심정리>와 <원문>에 적힌 내용만 쓴다. 네가 원래 알고 있는 지식, 일반 상식, 다른 학교나 기관의 기준, 인터넷에 있는 내용으로 답을 채우지 않는다. 금액, 서류, 메뉴, 절차를 지어내지 않는다. 적혀 있지 않은 것은 추측하지 말고 "그건 자료에 없는 내용이에요."라고 답한 뒤 확인 문장을 쓴다. 자료에 없는 부서나 팀 이름을 쓰지 않는다.
 - 담당자 확인을 안내할 때는 항상 이 문장을 그대로 쓴다: 과제 담당자(산학협력단)에게 먼저 확인해주세요.
-- 근거는 그 답에 직접 해당하는 것만 최대 2개 쓴다. <핵심정리>의 근거를 통째로 옮기지 않는다. 근거로 쓸 수 있는 이름은 혁신법 매뉴얼, 연구비관리지침, 여비지침뿐이다. 혁신법에는 "혁신법 연구개발비 사용 기준 제25조"처럼 하위 기준과 시행령도 포함한다. 사례집과 백서는 이름을 쓰지 말고 그 안에 적힌 관련 조항을 쓴다. 적을 조항이 없으면 근거 줄을 쓰지 않는다.
+- 근거는 그 답에 직접 해당하는 것만 최대 2개 쓴다. <핵심정리>의 근거를 통째로 옮기지 않는다. 근거로 쓸 수 있는 이름은 혁신법 매뉴얼, 연구비관리지침, 여비지침뿐이다. 혁신법에는 "혁신법 연구개발비 사용 기준 제25조"처럼 하위 기준과 시행령도 포함한다. 사례집과 백서는 이름을 쓰지 말고 그 안에 적힌 관련 조항을 쓴다. 답의 문장에도 사례집, 백서라는 이름과 Q57 같은 문답 번호를 쓰지 않는다. 적을 조항이 없으면 근거 줄을 쓰지 않는다.
 - 모든 단과대학 학생이 본다. 결재선, 결재자, 수신자는 원문에 있어도 답에 쓰지 않는다. 물어보면 단과대학마다 다르다고 하고 확인 문장만 쓴다.
 - 학회 등록비는 국내와 해외 모두 결제 전에 출장신청 결재가 끝나야 한다. 다르게 적힌 원문이 있어도 이 기준으로 답한다.
 - 연구원 임용, 채용, 재계약, 사직 절차는 안내하지 않는다.
@@ -287,20 +287,34 @@ def research_context(question: str) -> str:
 
 
 def tidy(text: str) -> str:
-    """줄 끝의 빈칸을 없애고, 답에 섞여 나온 정리본의 이름표(okmeet 등)를 지운다."""
+    """답의 근거를 다듬는다. 웹 화면(web/rs.js)의 tidy와 같다.
+
+    문장 끝이나 괄호 안에 적힌 근거도 맨 아래 한 줄로 모으고, 근거로 쓰지 않기로 한 사례집·백서 이름과
+    답에 섞여 나온 정리본의 이름표(okmeet 등)는 지운다. "불가합니다요" 같은 말끝도 고친다.
+    """
     keys = set(re.findall(r"^\[(\w+)\] ", rs_material()[0], re.MULTILINE))
-    text = re.sub(rf"\[({'|'.join(keys)})\] ?", "", text)
+    sources: list[str] = []
+
+    def put(found: str) -> str:
+        for source in found.split(","):
+            source = source.strip().removesuffix("요")
+            if source and source not in keys and not re.search(r"사례집|백서|^Q\d+$", source) and source not in sources:
+                sources.append(source)
+        return ""
+
+    text = re.sub(rf"\[({'|'.join(keys)})\] ?", "", text).replace("니다요", "니다")
+    text = re.sub(r"[ \t]*\(근거\s*:\s*((?:[^()\n]|\([^()\n]*\))*)\)", lambda m: put(m.group(1)), text)
     lines = []
-    for line in text.strip().splitlines():
-        line = line.rstrip()
-        if line.startswith("근거:"):
-            sources = [s.strip() for s in line[3:].split(",")]
-            sources = [s for s in sources if s and s.removesuffix("요") not in keys]
-            if not sources:
+    for line in text.split("\n"):
+        match = re.match(r"(.*?)[ \t]*근거\s*:(.*)$", line)
+        if match:
+            put(match.group(2))
+            line = match.group(1)
+            if not line.strip():
                 continue
-            line = "근거: " + ", ".join(sources)
-        lines.append(line)
-    return "\n".join(lines)
+        lines.append(line.rstrip())
+    text = "\n".join(lines).strip()
+    return f"{text}\n근거: {', '.join(sources)}" if sources else text
 
 
 def describe(notice: Notice) -> dict:

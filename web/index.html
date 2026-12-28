@@ -425,7 +425,7 @@ async function askAI(q,rs,k){
   const el=h('div',{className:'m'},'찾아보는 중…'),rw=face(el,true);$('log').append(rw);$('log').scrollTop=$('log').scrollHeight;
   const kb=rs?await RSK.context(q,k):'';
   const talk=t=>clean(t).split(/\n\s*(?:\[|근거\s*:|- |1\. )/)[0].trim();
-  const clean=t=>t.replace(/\[\[[\s\S]*$/,'').trim();
+  const clean=t=>{t=t.replace(/\[\[[\s\S]*$/,'').trim();return rs?RSK.tidy(t):t};
   // 요일과 남은 날수는 모델이 틀리기 쉬워서 화면에서 계산해 넣는다
   const dl=s=>{if(!s)return'미정';const n=Math.round((D(s)-D(now()))/864e5);return ko(s)+(n>0?`, ${n}일 남음`:n?', 지남':', 오늘')};
   // 접수 중인 공지는 질문과 관련 있는 것에만 본문을 붙인다. 모두 붙이면 질문 글이 너무 커진다

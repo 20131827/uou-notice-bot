@@ -185,7 +185,7 @@ li.wait svg{stroke:var(--re)!important;stroke-width:2.4!important}.cs{display:gr
   <div class="grid" id="grid"></div><p class="sub" id="calnote"></p><div class="cards" id="list"></div>
 </section>
 <style>
-#ntc .nfl{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0 8px}#ntc .nfl button{min-height:36px;padding:4px 12px;border-radius:22px;font-size:14px;white-space:nowrap}#ntc .nfl button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--bg);font-weight:600}#ntc .card{padding-inline:0}#ntc .card.from{outline:2px solid var(--key);outline-offset:4px;border-radius:12px;scroll-margin-top:12px}#ntc .nb{white-space:pre-wrap;font-size:14px;color:var(--sub)}#ntc .acts a{display:inline-flex;align-items:center;min-height:44px;padding:6px 14px;border:1px solid var(--line);border-radius:12px;font-size:14px;text-decoration:none}#ntc .more{width:100%;margin-top:8px}#ntc .none{margin:16px 0 4px;padding:12px 16px;border-radius:14px;background:var(--soft);font-weight:500}
+#ntc .nfl{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0 8px}#ntc .nfl button{min-height:36px;padding:4px 12px;border-radius:22px;font-size:14px;white-space:nowrap}#ntc .nfl button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--bg);font-weight:600}#ntc .card{padding-inline:0}#ntc .card.from{outline:2px solid var(--key);outline-offset:4px;border-radius:12px;scroll-margin-top:12px}#ntc .nb{white-space:pre-wrap;font-size:14px;color:var(--sub)}#ntc .acts a{display:inline-flex;align-items:center;min-height:44px;padding:6px 14px;border:1px solid var(--line);border-radius:12px;font-size:14px;text-decoration:none}#ntc .more,#rnd .more{width:100%;margin-top:8px}#ntc .none{margin:16px 0 4px;padding:12px 16px;border-radius:14px;background:var(--soft);font-weight:500}
 @container scr (max-width:899px){#ntc .card{padding-inline:16px}}
 /* 메뉴가 여섯 개라 좁은 휴대폰에서는 글자를 조금 줄인다 */
 @container scr (max-width:420px){nav button{font-size:12px;letter-spacing:-.03em;padding-inline:2px}}
@@ -291,7 +291,8 @@ const plus=(s,n)=>{const d=D(s);d.setDate(d.getDate()+n);return iso(d)};
 const diff=(a,b)=>Math.round((D(a)-D(b))/864e5);
 const W='일월화수목금토',ko=s=>{const d=D(s);return`${d.getMonth()+1}월 ${d.getDate()}일(${W[d.getDay()]})`};
 // NTIS 공고. 우리 서버에서는 수집기(app/ntis.py)가 DB에 넣은 것을 /api/rnd로, Claude 안에서는 저장 공간(ntis/latest)에서 읽는다
-let RN=[],rAt='',rSt='load',rf='전체',rd='',rq='';
+// rm은 교외연구 화면에 그릴 공고 수다. 30건부터 시작해 맨 아래까지 내리면 30건씩 늘린다
+let RN=[],rAt='',rSt='load',rf='전체',rd='',rq='',rm=30,rio=null;
 let sim='',now=()=>sim||iso(new Date()),tab='chat',month='',pick='',sample=null,busy=false;
 // 우리 서버의 /api/notices에서 읽은 공지. 봇과 같은 DB다. Claude 안처럼 서버가 없는 곳에서는 비어 있다
 let DBN=[],dbSt='load',nf='전체',nn=30;
@@ -502,13 +503,17 @@ function drawRnd(){const b=$('rnd'),fid=document.activeElement?.id,head=[h('div'
   const depts=[...new Set(RN.map(x=>x.dept))].sort();if(rd&&!depts.includes(rd))rd='';
   const kw=rq.toLowerCase(),inD=RN.filter(x=>(!rd||x.dept===rd)&&x.t.toLowerCase().includes(kw)),cnt=k=>k==='전체'?inD.length:inD.filter(x=>rs(x)===k).length;
   const l=inD.filter(x=>rf==='전체'||rs(x)===rf).sort((a,c)=>RS[rs(a)]-RS[rs(c)]||(rs(a)==='마감'?(a.e<c.e?1:-1):(a.e||'9')<(c.e||'9')?-1:1)),t=new Date(rAt);
+  const more=l.length>rm?h('button',{className:'more',on:()=>{rm+=30;drawRnd()}},`더 보기 (${l.length-rm}건 남음)`):null;
   b.replaceChildren(...head,h('p',{className:'sub',style:'margin:0'},'- 지원 불가능한 공고가 보일 수 있으니, 지원 자격은 원문에서 확인해주세요.'),
-    h('div',{className:'fr2',role:'group','aria-label':'접수 상태'},...['전체','접수중','접수예정','마감'].map((k,i)=>h('button',{id:'rf-'+i,'aria-pressed':String(rf===k),on:()=>{rf=k;drawRnd()}},`${k} ${cnt(k)}`))),
-    h('select',{id:'rd','aria-label':'부처',onchange:e=>{rd=e.target.value;drawRnd()}},h('option',{value:''},'모든 부처'),...depts.map(d=>h('option',{value:d,selected:d===rd},d))),
+    h('div',{className:'fr2',role:'group','aria-label':'접수 상태'},...['전체','접수중','접수예정','마감'].map((k,i)=>h('button',{id:'rf-'+i,'aria-pressed':String(rf===k),on:()=>{rf=k;rm=30;drawRnd()}},`${k} ${cnt(k)}`))),
+    h('select',{id:'rd','aria-label':'부처',onchange:e=>{rd=e.target.value;rm=30;drawRnd()}},h('option',{value:''},'모든 부처'),...depts.map(d=>h('option',{value:d,selected:d===rd},d))),
     // 글자를 칠 때마다 다시 그리면 한글 입력이 끊겨서, Enter를 누르거나 칸을 벗어날 때 추린다
-    h('input',{id:'rq',type:'search',value:rq,placeholder:'공고명 키워드 입력 후 Enter (예: 인공지능)','aria-label':'공고명 키워드',style:'margin-top:6px',onchange:e=>{rq=e.target.value.trim();drawRnd()}}),
-    l.length?h('div',{className:'cards',style:'margin-top:6px'},...l.map(rcard)):h('p',{className:'none'},'해당하는 공고 없음'),
+    h('input',{id:'rq',type:'search',value:rq,placeholder:'공고명 키워드 입력 후 Enter (예: 인공지능)','aria-label':'공고명 키워드',style:'margin-top:6px',onchange:e=>{rq=e.target.value.trim();rm=30;drawRnd()}}),
+    l.length?h('div',{className:'cards',style:'margin-top:6px'},...l.slice(0,rm).map(rcard)):h('p',{className:'none'},'해당하는 공고 없음'),
+    more,
     isNaN(t)?'':h('p',{className:'sub',style:'margin-top:14px'},`마지막 확인 ${ko(iso(t))} ${t.getHours()}:${String(t.getMinutes()).padStart(2,'0')}`));
+  // 더 보기 버튼이 화면에 들어오면(맨 아래까지 내리면) 누르지 않아도 다음 30건을 그린다
+  rio?.disconnect();if(more){rio=new IntersectionObserver(e=>{if(e.some(x=>x.isIntersecting)){rm+=30;drawRnd()}});rio.observe(more)}
   if(/^r[fdq]/.test(fid||''))$(fid)?.focus()}
 function setRnd(v){const day=s=>/^\d{4}-\d\d-\d\d$/.test(s||'')?s:'',S1=x=>String(x??'');if(!Array.isArray(v?.items))return;
   RN=v.items.filter(x=>/^r\d+$/.test(x?.id)&&x.t).map(x=>({id:x.id,rn:1,f:'연구',t:S1(x.t),s:day(x.s),e:day(x.e),key:'end',dept:S1(x.dept),org:S1(x.org),amt:S1(x.amt),w:[S1(x.dept),S1(x.org)].filter(Boolean).join(' ')+' 공고. 지원 자격은 NTIS 원문에서 확인 필요.',c:S1(x.org),u:S1(x.u).startsWith('https://www.ntis.go.kr/')?x.u:'',no:{}}));
